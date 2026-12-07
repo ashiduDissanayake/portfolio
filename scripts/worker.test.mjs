@@ -1,0 +1,44 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import worker from '../dist/server/index.js';
+
+const get = (path, init) => worker.fetch(new Request('http://localhost' + path, init));
+
+test('server serves the homepage shell and bundled frontend assets', async () => {
+  const page = await get('/');
+  assert.equal(page.status, 200);
+  const html = await page.text();
+  assert.match(html, /<noscript>.*HydraPath/);
+  const js = html.match(/src="(\/assets\/[^"]+\.js)"/)?.[1];
+  assert.ok(js);
+  const bundle = await get(js);
+  assert.equal(bundle.status, 200);
+  assert.match(bundle.headers.get('content-type'), /javascript/);
+  assert.equal((await get('/media/highlands.webp')).headers.get('content-type'), 'image/webp');
+  assert.equal((await get('/unknown-file')).status, 404);
+});
+
+test('the catalogue filters, validates requests and supports revalidation', async () => {
+  const res = await get('/api/projects?track=Embedded&q=esp32');
+  assert.equal(res.status, 200);
+  assert.deepEqual((await res.json()).items.map(p => p.slug), ['shadow']);
+  assert.ok(res.headers.get('etag'));
+  const cached = await get('/api/projects?track=Embedded&q=esp32', { headers: { 'If-None-Match': res.headers.get('etag') } });
+  assert.equal(cached.status, 304);
+  assert.equal((await get('/api/projects?track=other')).status, 400);
+  assert.equal((await get('/api/projects/' + 'not-a-project')).status, 404);
+});
+
+test('every case study is addressable and includes only publishable evidence', async () => {
+  const { items } = await (await get('/api/projects')).json();
+  assert.equal(items.length, 6);
+  for (const p of items) {
+    const response = await get('/work/' + p.slug);
+    assert.equal(response.status, 200);
+    assert.ok((await response.text()).includes(`<title>${p.title} — Ashidu Dissanayake</title>`));
+    const body = await (await get('/api/projects/' + p.slug)).json();
+    assert.ok(body.item.contribution.length);
+    if (p.slug === 'telq') assert.deepEqual(body.item.evidence, []);
+  }
+  assert.equal((await get('/work/anything')).status, 404);
+});

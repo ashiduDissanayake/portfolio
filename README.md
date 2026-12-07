@@ -1,28 +1,27 @@
-# Ashidu Dissanayake · Portfolio
+# Ashidu Dissanayake · Engineering portfolio
 
-A personal portfolio covering selected projects, software engineering experience, teaching, and research. The static site uses HTML, CSS, and JavaScript and requires no build step.
+A full-stack portfolio about sensing, feedback, and how engineers learn from living systems. The two opening case studies follow the same flock as it gathers into a roadside sensor and a wearable.
 
-## Preview locally
+## Run locally
 
-Run `python3 -m http.server 8000` from the repository root and open [localhost:8000](http://localhost:8000).
+Requires Node.js 22.12 or later.
 
-## Site files
+```sh
+npm ci
+npm run dev
+```
 
-- `index.html` contains the portfolio content.
-- `styles.css` contains the layout and styles.
-- `murmuration.js` runs the persistent flock, project view, and motion controls.
-- `assets/` holds the site's images.
+Vite serves the frontend and forwards `/api` requests to the same Hono routes used in production. Run `npm run check`, `npm run build`, then `npm test` to type-check, build the edge Worker, and exercise its real HTTP routes.
 
-## Assets and motion
+## Architecture
 
-The river and white-eye images are generated illustrations carried over from the portfolio concept work. The project silhouettes are original vector artwork in `index.html`. Instrument Serif and DM Sans are served locally under the SIL Open Font License, with the license texts in `assets/fonts/`.
+- **React, TypeScript and Vite** implement the portfolio, accessible chapter navigation, searchable archive and shareable case-study routes.
+- **Three.js** renders instanced bird geometry through WebGL2. The scene uses persistent agents, perspective depth and shader-driven wingbeats. The same flight state drives a Canvas 2D renderer when GPU rendering is unavailable. Reduced motion keeps the static concept illustrations.
+- **Hono** serves filtered listings at `GET /api/projects` and full cases at `GET /api/projects/:slug`, with cache headers and ETags. `/work/:slug` supplies per-project metadata and a no-JavaScript reading path. The catalogue is maintained in version control.
+- **Deployment** bundles Hono, HTML and hashed Vite assets into `dist/server/index.js`. This ESM Worker is the production entry point. The test suite imports that exact Worker.
 
-Select HydraPath, then Shadow, then HydraPath again in **Selected work**. The same flock releases from one shape and assembles the next. Use **Motion** to pause the effect. With reduced motion enabled, project selection uses the static artwork. With JavaScript disabled, the site shows the full project list.
+## Content and artwork
 
-## Redesign brief
-
-[DESIGN_GUIDE.md](DESIGN_GUIDE.md) defines the artistic direction, reference sites, motion behavior, content constraints, and acceptance checks. [CLAUDE.md](CLAUDE.md) gives Claude Code the project context. The guide also works with other coding agents.
-
-To start the redesign in Claude Code with Opus selected, use this prompt from the repository root:
-
-> Read DESIGN_GUIDE.md and implement the redesign in this repository. Make the HydraPath–Shadow assembly and breakup work inside the real portfolio, then carry the flock through the rest of the site. Review the result in a browser, fix what fails, and commit the finished implementation. Report the commit and the checks you ran.
+- `src/catalogue.ts` contains project summaries and track labels. `server/cases.ts` contains the shareable decisions and evidence links.
+- The highlands, river and white-eye images are generated illustrations. The project schematics and flock geometry are original concept art. The typefaces are served locally with licenses in `public/fonts/`.
+- [Design brief](DESIGN_GUIDE.md) · [Coding agent handoff](CLAUDE.md)
