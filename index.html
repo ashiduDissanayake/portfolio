@@ -4,40 +4,47 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Ashidu Dissanayake, a Computer Science and Engineering undergraduate in Sri Lanka. Explore my work in backend systems, embedded engineering, and applied AI.">
-  <meta name="theme-color" content="#f5f4ea">
+  <meta name="theme-color" content="#172027">
   <title>Ashidu Dissanayake · Software &amp; Systems Engineering</title>
   <link rel="stylesheet" href="styles.css">
+  <script src="murmuration.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
 
-  <header class="site-header shell">
-    <a class="wordmark" href="./" aria-label="Ashidu Dissanayake home">
-      <span class="monogram" aria-hidden="true">ad.</span>
-      <span>Ashidu Dissanayake</span>
-    </a>
-    <nav aria-label="Main navigation">
-      <a href="#work">Work</a>
-      <a href="#about">About</a>
-      <a href="#research">Research</a>
-      <a class="nav-contact" href="#contact">Contact <span aria-hidden="true">↗</span></a>
-    </nav>
-  </header>
+  <div class="header-band">
+    <header class="site-header shell">
+      <a class="wordmark" href="./" aria-label="Ashidu Dissanayake home">
+        <span class="monogram" aria-hidden="true">ad.</span>
+        <span>Ashidu Dissanayake</span>
+      </a>
+      <nav aria-label="Main navigation">
+        <a href="#work">Work</a>
+        <a href="#about">About</a>
+        <a href="#research">Research</a>
+        <a class="nav-contact" href="#contact">Contact <span aria-hidden="true">↗</span></a>
+      </nav>
+    </header>
+  </div>
 
   <main id="main" tabindex="-1">
-    <section class="hero shell" aria-labelledby="hero-title">
-      <div class="hero-copy">
-        <p class="eyebrow"><span class="dot" aria-hidden="true"></span> Software &amp; systems engineering</p>
-        <h1 id="hero-title">Engineering starts with <em>observation.</em></h1>
-        <p class="intro">I’m Ashidu, a Computer Science and Engineering undergraduate at the University of Moratuwa. I build software and embedded systems, taking cues from how people and living systems sense, respond, and adapt.</p>
-        <div class="hero-links">
-          <a class="button" href="#work">Explore my work <span aria-hidden="true">↓</span></a>
-          <a class="text-link" href="https://github.com/ashiduDissanayake">GitHub <span aria-hidden="true">↗</span></a>
-        </div>
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-scene" aria-hidden="true">
+        <img src="assets/river-at-dusk.webp" width="1440" height="810" alt="" fetchpriority="high">
+        <canvas class="murmuration"></canvas>
       </div>
-      <figure class="hero-figure">
-        <img src="assets/white-eye.webp" width="960" height="1200" alt="Illustration of a small green white-eye perched on a branch in a misty forest" fetchpriority="high">
-      </figure>
+      <div class="hero-content shell">
+        <div class="hero-copy">
+          <p class="eyebrow">Software &amp; systems engineering</p>
+          <h1 id="hero-title">Engineering starts with <em>observation.</em></h1>
+          <p class="intro">I’m Ashidu, a Computer Science and Engineering undergraduate at the University of Moratuwa. I’m drawn to how living things notice change and respond. That curiosity shapes the software and embedded systems I build.</p>
+          <div class="hero-links">
+            <a class="button" href="#work">Explore my work <span aria-hidden="true">↓</span></a>
+            <a class="text-link" href="https://github.com/ashiduDissanayake">GitHub <span aria-hidden="true">↗</span></a>
+          </div>
+        </div>
+        <button class="motion-toggle" type="button" hidden>Pause motion</button>
+      </div>
     </section>
 
     <section class="section shell" id="work" aria-labelledby="work-title">
