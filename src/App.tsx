@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { projects, tracks, type Detail, type Project } from './catalogue';
-import RecognitionSection from './Recognition';
+import RecognitionSection from './RecognitionSection';
 import { Guide } from './Guide';
 
 const github = 'https://github.com/ashiduDissanayake';

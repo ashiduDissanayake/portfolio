@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { api } from './api';
 import { cases } from './cases';
 import { projects, type Detail } from '../src/catalogue';
-import { recognitions } from '../src/recognition';
+import { recognitions } from '../src/recognition.ts';
 
 type Asset = { mime: string; body: string };
 const escape = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] ?? c));
