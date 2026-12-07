@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { projects, tracks, type Detail, type Project } from './catalogue';
+import RecognitionSection from './Recognition';
+import { Guide } from './Guide';
 
 const github = 'https://github.com/ashiduDissanayake';
 const linkedin = 'https://www.linkedin.com/in/ashidu-dissanayake-2b3609279/';
@@ -17,7 +19,7 @@ function Header({ isCase, moving, onMotion }: { isCase: boolean; moving: boolean
       <span className="mark" aria-hidden="true"><i/><i/><i/></span><span>Ashidu<br/>Dissanayake</span>
     </a>
     <nav aria-label="Portfolio">
-      {['Work', 'Research', 'About', 'Contact'].map(section =>
+      {['Work', 'Recognition', 'Research', 'About', 'Contact'].map(section =>
         <a key={section} href={(isCase ? '/' : '') + '#' + section.toLowerCase()}>{section}</a>)}
     </nav>
     {!isCase && <button className="motion" type="button" aria-pressed={!moving}
@@ -25,18 +27,23 @@ function Header({ isCase, moving, onMotion }: { isCase: boolean; moving: boolean
   </header>;
 }
 
-function Hero() {
+function Hero({ openGuide }: { openGuide: () => void }) {
   return <section id="top" className="hero">
     <div className="hero-image" aria-hidden="true"/>
     <div className="hero-grading" aria-hidden="true"/>
     <div className="wrap hero-inner">
       <div className="hero-title">
         <p className="micro"><span className="cue"/>Software &amp; systems engineering</p>
-        <h1 aria-label="Ashidu Dissanayake">Ashidu<br/><em>Dissanayake</em></h1>
+        <h1 aria-label="Ashidu Dissanayake">Ashidu<br/><em>Dissanayake<span>.</span></em></h1>
+        <p className="hero-tagline">I build systems<br/>that <em>pay attention.</em></p>
       </div>
       <div className="hero-footer">
-        <p>I build software and embedded systems. I keep coming back to how living things <em>notice change</em>, then decide what to do next.</p>
-        <a className="hero-cta" href="#work">Explore selected work <Chevron/></a>
+        <a className="hero-cta" href="#work">Explore the work <Chevron/></a>
+        <button type="button" className="hero-guide" onClick={openGuide} aria-haspopup="dialog">
+          <img src="/media/ashidu-guide.webp" alt="" width="70" height="70"/>
+          <span><strong>Meet the guide</strong><small>Find projects and awards</small></span>
+          <Chevron diagonal/>
+        </button>
       </div>
     </div>
   </section>;
@@ -180,12 +187,7 @@ function About() {
           <p className="micro">{x.when}</p><h4>{x.title}</h4><p>{x.text}</p>
           {x.url && <a className="text-link" href={x.url}>{x.link} <Chevron diagonal/></a>}
         </li>)}</ol>
-        <h3 className="recognition-title">Selected recognition</h3>
-        <ul className="recognition">
-          <li><strong>Winner</strong><span>Duothan 5.0</span></li>
-          <li><strong>First runner-up</strong><a href="https://www.ieee.lk/events/426345">JapuraXtreme 1.0</a></li>
-          <li><strong>619th globally</strong><a href="https://ieeextreme.org/ieeextreme-18-0-ranking/">IEEEXtreme 18.0 · Team Kaputas</a></li>
-        </ul>
+        <a className="text-link about-recognition" href="#recognition">Browse recognition <Chevron diagonal/></a>
       </div>
     </div>
   </section>;
@@ -260,6 +262,7 @@ function CasePage({ slug }: { slug: string }) {
 export default function App() {
   const path = window.location.pathname;
   const slug = path.startsWith('/work/') ? path.split('/')[2] : '';
+  const [guideOpen, setGuideOpen] = useState(false);
   const [moving, setMoving] = useState(() => !matchMedia(motionQuery).matches);
   useLayoutEffect(() => {
     const hash = location.hash.slice(1);
@@ -289,7 +292,8 @@ export default function App() {
     <a href="#main" className="skip">Skip to content</a>
     <Header isCase={!!slug} moving={moving} onMotion={() => setMoving(x => !x)}/>
     {!slug && <canvas id="flight" aria-hidden="true"/>}
-    {slug ? <CasePage slug={slug}/> : <main id="main" tabIndex={-1}><Hero/><Work/><Research/><About/></main>}
+    {slug ? <CasePage slug={slug}/> : <main id="main" tabIndex={-1}><Hero openGuide={() => setGuideOpen(true)}/><Work/><RecognitionSection/><Research/><About/></main>}
     <Contact isCase={!!slug}/>
+    <Guide open={guideOpen} setOpen={setGuideOpen}/>
   </>;
 }

@@ -154,10 +154,11 @@ export function mountFlight(canvas: HTMLCanvasElement) {
   const targets = [...document.querySelectorAll<HTMLElement>('[data-assembly]')];
   const hero = document.querySelector<HTMLElement>('.hero')!;
   const work = document.querySelector<HTMLElement>('#work')!;
+  const awards = document.querySelector<HTMLElement>('#recognition')!;
   const research = document.querySelector<HTMLElement>('#research')!;
   const about = document.querySelector<HTMLElement>('#about')!;
   const contact = document.querySelector<HTMLElement>('#contact')!;
-  const readable = [...document.querySelectorAll<HTMLElement>('.hero h1, .hero-title .micro, .hero-footer p, .hero-cta, .feature-copy, .research-paper, .timeline, .contact-links')];
+  const readable = [...document.querySelectorAll<HTMLElement>('.hero h1, .hero-title .micro, .hero-tagline, .hero-cta, .hero-guide, .feature-copy, .recognition-spotlights, .recognition-records, .research-paper, .timeline, .contact-links')];
   const random = generator(8074);
   const max = renderer ? 1100 : 840;
   const bases = Array.from({ length: max }, () => ({
@@ -252,6 +253,7 @@ export function mountFlight(canvas: HTMLCanvasElement) {
     priorScroll = scrollY;
     const a = hero.getBoundingClientRect();
     const w = work.getBoundingClientRect();
+    const award = awards.getBoundingClientRect();
     const r = research.getBoundingClientRect();
     const b = about.getBoundingClientRect();
     const c = contact.getBoundingClientRect();
@@ -275,6 +277,7 @@ export function mountFlight(canvas: HTMLCanvasElement) {
     const guideX = box.x + box.width * .5;
     const guideY = box.y + box.height * .5;
     const swivel = smooth(height * .78, -height * .20, a.bottom);
+    const celebrate = smooth(height * .83, height * .20, award.top);
     const paper = smooth(height * .86, height * .16, r.top);
     const bio = smooth(height * .82, height * .13, b.top);
     const end = smooth(height * .95, height * .12, c.top);
@@ -282,6 +285,9 @@ export function mountFlight(canvas: HTMLCanvasElement) {
     let centerX = mix(mobile ? .72 : .78, .83, swivel);
     let centerY = mix(mobile ? .26 : .36, .23, swivel);
     let angle = mix(-.43, .39, swivel) + Math.sin(time * .62) * .21;
+    centerX = mix(centerX, .89, celebrate);
+    centerY = mix(centerY, .24, celebrate);
+    angle = mix(angle, -.31, celebrate);
     centerX = mix(centerX, .48, paper);
     centerY = mix(centerY, .33, paper);
     angle = mix(angle, -.54, paper);
@@ -349,7 +355,7 @@ export function mountFlight(canvas: HTMLCanvasElement) {
       looks[4 * i + 2] = mix(near, (mobile ? .020 : .021) + bird.layer * .009, weight) * (1 + sweep * .4);
       const onPlate = (rect: DOMRect) => bird.y >= rect.top && bird.y <= rect.bottom && bird.x >= rect.left && bird.x <= rect.right;
       const tone = onPlate(second) ? 3 : onPlate(first) ? 2 :
-        ((bird.y >= w.top && bird.y < r.top) || (bird.y >= b.top && bird.y < c.top)) ? 1 : 0;
+        ((bird.y >= w.top && bird.y < award.top) || (bird.y >= b.top && bird.y < c.top)) ? 1 : 0;
       let opacity = 1;
       if (tone < 2) {
         for (const rect of clear) {

@@ -25,3 +25,9 @@ Vite serves the frontend and forwards `/api` requests to the same Hono routes us
 - `src/catalogue.ts` contains project summaries and track labels. `server/cases.ts` contains the shareable decisions and evidence links.
 - The highlands, river and white-eye images are generated illustrations. The project schematics and flock geometry are original concept art. The typefaces are served locally with licenses in `public/fonts/`.
 - [Design brief](DESIGN_GUIDE.md) · [Coding agent handoff](CLAUDE.md)
+
+## Recognition and portfolio guide
+
+The archive in `src/recognition.ts` includes event placements, academic distinctions, credentials and credited project leadership. The Duothan winners graphic is from the [IEEE NSBM organizer announcement](https://www.linkedin.com/posts/ieeesbnsbm_ieee-ieeensbm-csnsbm-activity-7355232482121670657-BEqn). The HydraPath illustration in the archive is the [research team’s project poster](https://sites.google.com/view/eco-sustainable/road-accessibility-during-flash-floods). The illustrated guide avatar was generated using the [public GitHub profile portrait](https://github.com/ashiduDissanayake) as reference.
+
+The guide matches questions to curated portfolio answers and links. Questions stay in the browser.

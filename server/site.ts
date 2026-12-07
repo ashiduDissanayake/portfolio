@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { api } from './api';
 import { cases } from './cases';
 import { projects, type Detail } from '../src/catalogue';
+import { recognitions } from '../src/recognition';
 
 type Asset = { mime: string; body: string };
 const escape = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] ?? c));
@@ -12,7 +13,7 @@ function fallback(project?: Detail) {
     const ref = project.evidence.map(e => `<li><a href="${escape(e.url)}">${escape(e.label)}</a></li>`).join('');
     return `<main class="case" id="main"><div class="wrap"><a class="back" href="/#work">Back to work</a><div class="case-head"><h1>${escape(project.title)}</h1><p>${escape(project.summary)}</p></div><div class="case-body"><aside><h2>${escape(project.question)}</h2></aside><div class="case-notes">${project.contribution.map(c => `<section><h3>${escape(c.title)}</h3><p>${escape(c.text)}</p></section>`).join('')}${ref ? `<section><h3>Evidence</h3><ul>${ref}</ul></section>` : ''}</div></div></div></main>${contact}`;
   }
-  return `<main class="case" id="main"><div class="wrap"><div class="case-head"><h1>Ashidu Dissanayake</h1><p>Software, embedded systems, and flood-resilience research.</p></div><section id="work" class="case-notes"><h2>Selected work</h2>${projects.map(p => `<section><h3><a href="/work/${p.slug}">${escape(p.title)}</a></h3><p>${escape(p.summary)}</p></section>`).join('')}</section><section id="research"><h2>Research</h2><p><a href="https://cse.mrt.ac.lk/achievements/slaai-icai2026-3">A Road State Error Taxonomy for Flood Road Segmentation in UAV Imagery</a></p></section><section id="about"><h2>About</h2><p>Computer Science and Engineering undergraduate at the University of Moratuwa.</p></section></div></main>${contact}`;
+  return `<main class="case" id="main"><div class="wrap"><div class="case-head"><h1>Ashidu Dissanayake</h1><p>Software, embedded systems, and flood-resilience research.</p></div><section id="work" class="case-notes"><h2>Selected work</h2>${projects.map(p => `<section><h3><a href="/work/${p.slug}">${escape(p.title)}</a></h3><p>${escape(p.summary)}</p></section>`).join('')}</section><section id="recognition" class="case-notes"><h2>Recognition</h2>${recognitions.map(item => `<section><h3>${escape(item.result)} · ${escape(item.title)}</h3><p>${escape(item.description)}</p><a href="${escape(item.source.url)}">${escape(item.source.label)}</a></section>`).join('')}</section><section id="research"><h2>Research</h2><p><a href="https://cse.mrt.ac.lk/achievements/slaai-icai2026-3">A Road State Error Taxonomy for Flood Road Segmentation in UAV Imagery</a></p></section><section id="about"><h2>About</h2><p>Computer Science and Engineering undergraduate at the University of Moratuwa.</p></section></div></main>${contact}`;
 }
 
 export function createSite(template: string, assets: Record<string, Asset>) {

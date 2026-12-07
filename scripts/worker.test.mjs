@@ -9,12 +9,17 @@ test('server serves the homepage shell and bundled frontend assets', async () =>
   assert.equal(page.status, 200);
   const html = await page.text();
   assert.match(html, /<noscript>.*HydraPath/);
+  assert.match(html, /<h2>Recognition<\/h2>/);
+  assert.match(html, /Devthon 2\.0/);
   const js = html.match(/src="(\/assets\/[^"]+\.js)"/)?.[1];
   assert.ok(js);
   const bundle = await get(js);
   assert.equal(bundle.status, 200);
   assert.match(bundle.headers.get('content-type'), /javascript/);
   assert.equal((await get('/media/highlands.webp')).headers.get('content-type'), 'image/webp');
+  assert.equal((await get('/media/ashidu-guide.webp')).headers.get('content-type'), 'image/webp');
+  assert.equal((await get('/media/duothan-champions.webp')).status, 200);
+  assert.equal((await get('/media/hydrapath-poster.webp')).status, 200);
   assert.equal((await get('/unknown-file')).status, 404);
 });
 
