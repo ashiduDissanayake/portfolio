@@ -258,12 +258,11 @@ h1 em {
 
 .project-grid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: .9rem;
 }
 
 .project {
-  grid-column: span 2;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -273,7 +272,7 @@ h1 em {
 }
 
 .project-lead {
-  grid-column: span 3;
+  grid-column: span 2;
   background: var(--field);
 }
 
@@ -332,6 +331,10 @@ h1 em {
   margin-block: .65rem .9rem;
 }
 
+.experience-list p + p, .research-feature p + p {
+  margin-top: .65rem;
+}
+
 .recognition {
   list-style: none;
   padding: 0;
@@ -383,7 +386,7 @@ h1 em {
   }
 
   .project {
-    grid-column: span 3;
+    grid-column: span 2;
   }
 }
 
