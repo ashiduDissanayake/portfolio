@@ -1,3 +1,4 @@
+import { createDawnFlight } from './dawn-flight';
 import {
   BufferAttribute, BufferGeometry, InstancedBufferAttribute, InstancedBufferGeometry,
   Mesh, PerspectiveCamera, Scene, ShaderMaterial, Vector3, WebGLRenderer,
@@ -99,8 +100,9 @@ void main() {
   float phase = temperament.y + time * mix(11.0, 22.0, temperament.x);
   float swing = sin(phase);
   float span = abs(p.y);
-  p.z += span * swing * .66;
-  p.y *= .91 + .14 * abs(swing);
+  p.z += span * swing * .86;
+  p.y *= .70 + .32 * abs(cos(phase));
+  p.x -= span * .17 * swing;
   float ch = cos(headingBank.x);
   float sh = sin(headingBank.x);
   float cb = cos(headingBank.y);
@@ -123,19 +125,26 @@ void main() {
   vec3 tracer = mix(vec3(.62,.78,.50),vec3(.96,1.,.83),sheen);
   if (mode > 2.5) tracer = mix(vec3(.52,.80,.81),vec3(.87,1.,.99),sheen);
   vec3 col = mode < .5 ? sunlit : mode < 1.5 ? ink : tracer;
+  if (mode > 3.5) col = mix(vec3(.12,.135,.16),vec3(.32,.29,.31),sheen);
   gl_FragColor = vec4(col, fade * (mode < .5 ? .64 + .34 * sheen : .92));
 }
 `;
 
 function birdGeometry() {
   const base = new BufferGeometry();
-  // +X is the heading. The broad, swept wings have three triangles per side.
-  const body = [.64, 0, 0, -.58, .12, .08, -.58, -.12, .08, -.76, .12, 0, -.76, -.12, 0, -.22, 0, .12];
-  const triangles = [...body];
-  for (const side of [1, -1]) {
-    triangles.push(.28, side * .095, 0, -.16, side * .68, .035, -.61, side * .98, 0);
-    triangles.push(.28, side * .095, 0, -.61, side * .98, 0, -.49, side * .48, .012);
-    triangles.push(.28, side * .095, 0, -.49, side * .48, .012, -.36, side * .08, .04);
+  // The pointed bill and tail are separate from the swept primary feathers.
+  const triangles = [
+    .81,0,0, .47,.095,.02, .47,-.095,.02,
+    .55,0,.07, -.31,.12,0, -.31,-.12,0,
+    -.23,0,.03, -.73,.14,0, -.69,-.14,0,
+  ];
+  for (const sign of [1, -1]) {
+    const wing = [[.33,.08,0],[.13,.35,.028],[-.13,.63,.026],[-.56,.97,0],
+      [-.52,.75,.005],[-.63,.65,.005],[-.51,.55,.014],[-.54,.39,.018],[-.38,.08,.025]];
+    for (let i = 0; i < wing.length-1; i++) {
+      const [a,b,c] = wing[i], [d,e,f] = wing[i+1];
+      triangles.push(-.23, sign*.21, .05, a, sign*b, c, d, sign*e, f);
+    }
   }
   base.setAttribute('position', new BufferAttribute(new Float32Array(triangles), 3));
   return base;
@@ -154,11 +163,13 @@ export function mountFlight(canvas: HTMLCanvasElement) {
   const targets = [...document.querySelectorAll<HTMLElement>('[data-assembly]')];
   const hero = document.querySelector<HTMLElement>('.hero')!;
   const work = document.querySelector<HTMLElement>('#work')!;
+  const sky = createDawnFlight();
+  let greeting = '', parallax = -1;
   const awards = document.querySelector<HTMLElement>('#recognition')!;
   const research = document.querySelector<HTMLElement>('#research')!;
   const about = document.querySelector<HTMLElement>('#about')!;
   const contact = document.querySelector<HTMLElement>('#contact')!;
-  const readable = [...document.querySelectorAll<HTMLElement>('.hero h1, .hero-title .micro, .hero-tagline, .hero-cta, .hero-guide, .feature-copy, .recognition-spotlights, .recognition-records, .research-paper, .timeline, .contact-links')];
+  const readable = [...document.querySelectorAll<HTMLElement>('.dawn-signature, .feature-copy, .recognition-spotlights, .recognition-records, .research-paper, .timeline, .contact-links')];
   const random = generator(8074);
   const max = renderer ? 1100 : 840;
   const bases = Array.from({ length: max }, () => ({
@@ -219,8 +230,12 @@ export function mountFlight(canvas: HTMLCanvasElement) {
   const activeBird = (i: number) => birds[Math.floor(i * birds.length / count)];
 
   function paintWings(ctx: CanvasRenderingContext2D) {
-    const tones = ['#d9d496d9', '#3f5638d6', '#dfeabde9', '#d2f0ebe6'];
+    const tones = ['#d9d496d9', '#3f5638d6', '#dfeabde9', '#d2f0ebe6', '#26303bc6'];
     ctx.clearRect(0, 0, width, height);
+    let x = 0, y = 0, c = 0, s = 0;
+    const corner = (u: number, v: number) => ctx.lineTo(x + u*c - v*s, y + u*s + v*c);
+    const curve = (a: number, b: number, u: number, v: number) =>
+      ctx.quadraticCurveTo(x + a*c - b*s, y + a*s + b*c, x + u*c - v*s, y + u*s + v*c);
     for (let tone = 0; tone < tones.length; tone++) {
       ctx.fillStyle = tones[tone];
       ctx.beginPath();
@@ -228,16 +243,30 @@ export function mountFlight(canvas: HTMLCanvasElement) {
         const tint = looks[4 * i + 3];
         if (Math.floor(tint) !== tone || tint % 1 < .28) continue;
         const bird = activeBird(i);
-        const { x, y } = bird;
+        x = bird.x;
+        y = bird.y;
         const size = looks[4 * i + 2] * height / span * 1.35 * (1 + bird.z * .085);
-        const c = Math.cos(bird.heading) * size, s = -Math.sin(bird.heading) * size;
+        c = Math.cos(bird.heading) * size;
+        s = -Math.sin(bird.heading) * size;
         const flap = Math.sin(bird.phase + time * (12 + bird.layer * 8));
-        const sweep = -.3 + flap * .22, breadth = .84 + Math.abs(flap) * .28;
-        ctx.moveTo(x + .66 * c, y + .66 * s);
-        ctx.quadraticCurveTo(x + .15 * c - .35 * s, y + .15 * s + .35 * c, x + sweep * c - breadth * s, y + sweep * s + breadth * c);
-        ctx.quadraticCurveTo(x - .61 * c - .28 * s, y - .61 * s + .28 * c, x - .61 * c, y - .61 * s);
-        ctx.quadraticCurveTo(x - .61 * c + .28 * s, y - .61 * s - .28 * c, x + sweep * c + breadth * s, y + sweep * s - breadth * c);
-        ctx.quadraticCurveTo(x + .15 * c + .35 * s, y + .15 * s - .35 * c, x + .66 * c, y + .66 * s);
+        const sweep = -.29 - .17*flap;
+        const breadth = .53 + Math.abs(flap)*.50;
+        const bank = Math.sin(bird.phase + time*.64)*.14;
+        const left = breadth + bank, right = breadth - bank;
+        ctx.moveTo(x + .91*c, y + .91*s);
+        curve(.66, .14, .28, .13);
+        curve(.21, .57*left, sweep, left);
+        corner(sweep-.11, .80*left);
+        corner(sweep-.24, .71*left);
+        curve(-.46, .39*left, -.38, .18);
+        corner(-.75, .14);
+        corner(-.80, -.12);
+        corner(-.38, -.16);
+        curve(-.49, -.40*right, sweep-.24, -.70*right);
+        corner(sweep-.13, -.83*right);
+        corner(sweep, -right);
+        curve(.21, -.57*right, .28, -.13);
+        curve(.66, -.14, .91, 0);
         ctx.closePath();
       }
       ctx.fill();
@@ -252,6 +281,15 @@ export function mountFlight(canvas: HTMLCanvasElement) {
     const yOffset = scrollY - priorScroll;
     priorScroll = scrollY;
     const a = hero.getBoundingClientRect();
+    const dawn = sky.update(dt, width, a, scrollY);
+    if (greeting !== dawn.phrase) {
+      greeting = dawn.phrase;
+      canvas.dataset.greeting = greeting;
+    }
+    if (parallax !== dawn.parallax) {
+      parallax = dawn.parallax;
+      hero.style.setProperty('--dawn-parallax', parallax.toFixed(2) + 'px');
+    }
     const w = work.getBoundingClientRect();
     const award = awards.getBoundingClientRect();
     const r = research.getBoundingClientRect();
@@ -317,9 +355,10 @@ export function mountFlight(canvas: HTMLCanvasElement) {
       const formY = guideY + point[1] * aperture;
       const releaseX = guideX + (bird.along * .47 + flyArc * .41) * aperture;
       const releaseY = guideY + (bird.branch * .09 + wave * .065 - .28) * aperture;
-      const destX = mix(flyX, mix(formX, releaseX, sweep), weight);
-      const destY = mix(flyY, mix(formY, releaseY, sweep), weight);
-      const destZ = mix(airZ, point[2] * 8 + sweep * 2.1, weight);
+      const opening = sky.sample(bird, i, count);
+      const destX = mix(mix(flyX, mix(formX, releaseX, sweep), weight), opening.x, dawn.weight);
+      const destY = mix(mix(flyY, mix(formY, releaseY, sweep), weight), opening.y, dawn.weight);
+      const destZ = mix(mix(airZ, point[2] * 8 + sweep * 2.1, weight), opening.z, dawn.weight);
       if (!ready) {
         bird.x = destX;
         bird.y = destY;
@@ -328,9 +367,9 @@ export function mountFlight(canvas: HTMLCanvasElement) {
       bird.y -= yOffset * (weight * .90);
       let ax = (destX - bird.x) * 53;
       let ay = (destY - bird.y) * 53;
-      if (time - pointer.at < .55 && weight < .75) {
+      if (time - pointer.at < .55 && weight < .75 && opening.mingling < .2) {
         const dx = bird.x - pointer.x, dy = bird.y - pointer.y;
-        const influence = clamp(1 - Math.hypot(dx, dy) / 94) * 50;
+        const influence = clamp(1 - Math.hypot(dx, dy) / 94) * mix(50, 15, dawn.weight);
         ax += dx * influence;
         ay += dy * influence;
       }
@@ -352,11 +391,13 @@ export function mountFlight(canvas: HTMLCanvasElement) {
       looks[4 * i] = bird.layer;
       looks[4 * i + 1] = bird.phase;
       const near = .012 + Math.pow(bird.layer, 2.7) * (mobile ? .026 : .043);
-      looks[4 * i + 2] = mix(near, (mobile ? .020 : .021) + bird.layer * .009, weight) * (1 + sweep * .4);
+      const dawnSize = mix(.010 + Math.pow(bird.layer, 2.5)*(mobile ? .021 : .031),
+        .0095 + bird.layer * (mobile ? .014 : .018), opening.mingling);
+      looks[4 * i + 2] = mix(mix(near, (mobile ? .020 : .021) + bird.layer * .009, weight) * (1 + sweep * .4), dawnSize, dawn.weight);
       const onPlate = (rect: DOMRect) => bird.y >= rect.top && bird.y <= rect.bottom && bird.x >= rect.left && bird.x <= rect.right;
-      const tone = onPlate(second) ? 3 : onPlate(first) ? 2 :
+      const tone = dawn.weight > .40 && bird.y < a.bottom ? 4 : onPlate(second) ? 3 : onPlate(first) ? 2 :
         ((bird.y >= w.top && bird.y < award.top) || (bird.y >= b.top && bird.y < c.top)) ? 1 : 0;
-      let opacity = 1;
+      let opacity = tone === 4 ? opening.presence : 1;
       if (tone < 2) {
         for (const rect of clear) {
           const gap = Math.max(rect.left - bird.x, bird.x - rect.right, rect.top - bird.y, bird.y - rect.bottom);
@@ -424,5 +465,6 @@ export function mountFlight(canvas: HTMLCanvasElement) {
     material.dispose();
     renderer?.dispose();
     delete canvas.dataset.renderer;
+    delete canvas.dataset.greeting;
   };
 }

@@ -16,8 +16,15 @@ test('server serves the homepage shell and bundled frontend assets', async () =>
   const bundle = await get(js);
   assert.equal(bundle.status, 200);
   assert.match(bundle.headers.get('content-type'), /javascript/);
-  assert.equal((await get('/media/highlands.webp')).headers.get('content-type'), 'image/webp');
-  assert.equal((await get('/media/ashidu-guide.webp')).headers.get('content-type'), 'image/webp');
+  for (const file of ['/media/dawn-reservoir.webp', '/media/dawn-reservoir-mobile.webp']) {
+    assert.equal((await get(file)).headers.get('content-type'), 'image/webp');
+  }
+  assert.equal((await get('/media/companion-still.webp')).headers.get('content-type'), 'image/webp');
+  for (const file of ['/media/ashidu-companion.glb', '/media/companion-low.glb']) {
+    const model = await get(file);
+    assert.equal(model.headers.get('content-type'), 'model/gltf-binary');
+    assert.equal(new Uint8Array(await model.arrayBuffer()).slice(0, 4).toString(), '103,108,84,70');
+  }
   assert.equal((await get('/media/duothan-champions.webp')).status, 200);
   assert.equal((await get('/media/hydrapath-poster.webp')).status, 200);
   assert.equal((await get('/unknown-file')).status, 404);

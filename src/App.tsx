@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { projects, tracks, type Detail, type Project } from './catalogue';
 import RecognitionSection from './RecognitionSection';
-import { Guide } from './Guide';
+import Companion from './Companion';
 
 const github = 'https://github.com/ashiduDissanayake';
 const linkedin = 'https://www.linkedin.com/in/ashidu-dissanayake-2b3609279/';
@@ -14,7 +14,18 @@ const Chevron = ({ diagonal = false }: { diagonal?: boolean }) =>
   <span className={diagonal ? "chevron diagonal" : "chevron"} aria-hidden="true"><i/></span>;
 
 function Header({ isCase, moving, onMotion }: { isCase: boolean; moving: boolean; onMotion: () => void }) {
-  return <header className="mast">
+  const [sky, setSky] = useState(!isCase);
+  useEffect(() => {
+    if (isCase) return;
+    const hero = document.getElementById('top');
+    if (!hero) return;
+    const threshold = new IntersectionObserver(([entry]) => setSky(entry.isIntersecting), {
+      rootMargin: '-106px 0px 0px',
+    });
+    threshold.observe(hero);
+    return () => threshold.disconnect();
+  }, [isCase]);
+  return <header className={`mast${isCase ? '' : ' mast-home'}${sky && !isCase ? ' mast-sky' : ''}`}>
     <a className="brand" href={isCase ? '/' : '#top'} aria-label="Ashidu Dissanayake, home">
       <span className="mark" aria-hidden="true"><i/><i/><i/></span><span>Ashidu<br/>Dissanayake</span>
     </a>
@@ -22,29 +33,21 @@ function Header({ isCase, moving, onMotion }: { isCase: boolean; moving: boolean
       {['Work', 'Recognition', 'Research', 'About', 'Contact'].map(section =>
         <a key={section} href={(isCase ? '/' : '') + '#' + section.toLowerCase()}>{section}</a>)}
     </nav>
-    {!isCase && <button className="motion" type="button" aria-pressed={!moving}
-      aria-label={moving ? 'Pause flock motion' : 'Resume flock motion'} onClick={onMotion}><i/>Motion</button>}
+    <button className="motion" type="button" aria-pressed={!moving}
+      aria-label={moving ? 'Pause motion' : 'Resume motion'} onClick={onMotion}><i/>Motion</button>
   </header>;
 }
 
-function Hero({ openGuide }: { openGuide: () => void }) {
+function Hero() {
   return <section id="top" className="hero">
-    <div className="hero-image" aria-hidden="true"/>
-    <div className="hero-grading" aria-hidden="true"/>
-    <div className="wrap hero-inner">
-      <div className="hero-title">
-        <p className="micro"><span className="cue"/>Software &amp; systems engineering</p>
-        <h1 aria-label="Ashidu Dissanayake">Ashidu<br/><em>Dissanayake<span>.</span></em></h1>
-        <p className="hero-tagline">I build systems<br/>that <em>pay attention.</em></p>
-      </div>
-      <div className="hero-footer">
-        <a className="hero-cta" href="#work">Explore the work <Chevron/></a>
-        <button type="button" className="hero-guide" onClick={openGuide} aria-haspopup="dialog">
-          <img src="/media/ashidu-guide.webp" alt="" width="70" height="70"/>
-          <span><strong>Meet the guide</strong><small>Find projects and awards</small></span>
-          <Chevron diagonal/>
-        </button>
-      </div>
+    <picture className="dawn-landscape" aria-hidden="true">
+      <source media="(max-width: 720px)" srcSet="/media/dawn-reservoir-mobile.webp"/>
+      <img src="/media/dawn-reservoir.webp" alt="" width="1672" height="941" fetchPriority="high"/>
+    </picture>
+    <div className="dawn-shade" aria-hidden="true"/>
+    <div className="wrap dawn-signature">
+      <h1>Ashidu Dissanayake</h1>
+      <a href="#work" className="dawn-entry">Explore the work<span aria-hidden="true"/></a>
     </div>
   </section>;
 }
@@ -242,7 +245,7 @@ function CasePage({ slug }: { slug: string }) {
           <ProjectSchematic mode={art}/><figcaption>Concept illustration</figcaption>
         </figure>}
       </div>
-      {data ? <div className="case-body">
+      {data ? <div className="case-body" id="case-notes">
         <aside><p className="micro">Project question</p><h2>{data.item.question}</h2>
           {data.item.tools.length > 0 && <ul className="stack">{data.item.tools.map(tool => <li key={tool}>{tool}</li>)}</ul>}
         </aside>
@@ -262,7 +265,6 @@ function CasePage({ slug }: { slug: string }) {
 export default function App() {
   const path = window.location.pathname;
   const slug = path.startsWith('/work/') ? path.split('/')[2] : '';
-  const [guideOpen, setGuideOpen] = useState(false);
   const [moving, setMoving] = useState(() => !matchMedia(motionQuery).matches);
   useLayoutEffect(() => {
     const hash = location.hash.slice(1);
@@ -291,9 +293,9 @@ export default function App() {
   return <>
     <a href="#main" className="skip">Skip to content</a>
     <Header isCase={!!slug} moving={moving} onMotion={() => setMoving(x => !x)}/>
+    <Companion moving={moving} onCase={!!slug}/>
     {!slug && <canvas id="flight" aria-hidden="true"/>}
-    {slug ? <CasePage slug={slug}/> : <main id="main" tabIndex={-1}><Hero openGuide={() => setGuideOpen(true)}/><Work/><RecognitionSection/><Research/><About/></main>}
+    {slug ? <CasePage slug={slug}/> : <main id="main" tabIndex={-1}><Hero/><Work/><RecognitionSection/><Research/><About/></main>}
     <Contact isCase={!!slug}/>
-    <Guide open={guideOpen} setOpen={setGuideOpen}/>
   </>;
 }

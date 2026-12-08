@@ -26,8 +26,14 @@ Vite serves the frontend and forwards `/api` requests to the same Hono routes us
 - The highlands, river and white-eye images are generated illustrations. The project schematics and flock geometry are original concept art. The typefaces are served locally with licenses in `public/fonts/`.
 - [Design brief](DESIGN_GUIDE.md) · [Coding agent handoff](CLAUDE.md)
 
-## Recognition and portfolio guide
+## Recognition and 3D companion
 
-The archive in `src/recognition.ts` includes event placements, academic distinctions, credentials and credited project leadership. The Duothan winners graphic is from the [IEEE NSBM organizer announcement](https://www.linkedin.com/posts/ieeesbnsbm_ieee-ieeensbm-csnsbm-activity-7355232482121670657-BEqn). The HydraPath illustration in the archive is the [research team’s project poster](https://sites.google.com/view/eco-sustainable/road-accessibility-during-flash-floods). The illustrated guide avatar was generated using the [public GitHub profile portrait](https://github.com/ashiduDissanayake) as reference.
+The archive in `src/recognition.ts` includes event placements, academic distinctions, credentials and credited project leadership. The Duothan winners graphic is from the [IEEE NSBM organizer announcement](https://www.linkedin.com/posts/ieeesbnsbm_ieee-ieeensbm-csnsbm-activity-7355232482121670657-BEqn). The HydraPath illustration in the archive is the [research team’s project poster](https://sites.google.com/view/eco-sustainable/road-accessibility-during-flash-floods).
 
-The guide matches questions to curated portfolio answers and links. Questions stay in the browser.
+The site’s 3D companion is an original Blender model based on [Ashidu's public GitHub portrait](https://github.com/ashiduDissanayake). It appears when visitors reach selected work, walks alongside the page, reacts to the pointer, and links to the next section. Three.js renders the same rig using WebGL or a simplified Canvas software renderer. The Motion control and the browser’s reduced-motion preference suspend animation while keeping the character’s navigation available.
+
+To regenerate the runtime models and still pose, run `blender -b -t 3 -P scripts/model-companion.py` with Blender 4.3 or later. The generated media is committed so the site build does not require Blender.
+
+## Dawn opening
+
+The opening scene pairs an original Sri Lankan highland reservoir image with the same flock used through the portfolio. In the sky, the birds form short greetings and then return to free flight. The dawn landscape uses separate desktop and mobile WebP crops.

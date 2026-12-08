@@ -37,21 +37,6 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid curre
 .motion[aria-pressed=true] i{background:transparent}
 #flight{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;visibility:hidden}
 .flight-live #flight{visibility:visible}
-.hero{height:max(685px,calc(100svh - 71px));color:var(--cream);background:#171910;position:relative;overflow:hidden;display:flex}
-.hero-image,.hero-grading{position:absolute;inset:0;z-index:1}
-.hero-image{background:url('/media/highlands.webp') center 60%/cover no-repeat}
-.hero-grading{background:linear-gradient(90deg,#15170be3 1%,#17190db8 40%,#1d1f0f13 83%),linear-gradient(0deg,#141710e6,transparent 42%)}
-.hero-inner{position:relative;z-index:3;display:flex;flex-direction:column;justify-content:space-between;padding-top:clamp(72px,12vh,170px);padding-bottom:clamp(23px,4.3vh,58px)}
-.hero-title .micro{color:var(--acid)}
-.hero-title{width:max-content;max-width:100%}
-.hero h1{font:400 clamp(105px,15.7vw,248px)/.70 var(--display);letter-spacing:-.065em;margin:clamp(32px,6vh,64px) 0 0;text-shadow:0 6px 60px #171b0880}
-.hero h1 em{font-weight:400;display:inline-block;color:#e1e5ba;margin-top:.12em;font-size:.78em}
-.hero-footer{margin-top:44px;border-top:1px solid #efeede65;padding-top:18px;display:flex;gap:22px;align-items:flex-end;justify-content:space-between}
-.hero-footer p{max-width:335px;font-size:clamp(1rem,1.36vw,1.2rem);line-height:1.47;text-wrap:pretty}
-.hero-footer em{color:var(--acid)}
-.hero-cta{min-height:46px;display:inline-flex;align-items:center;gap:17px;font-size:.925rem;font-weight:650;text-decoration:none}
-.hero-cta span{border:1px solid #f6f4db9c;display:grid;place-items:center;border-radius:50%;width:38px;height:38px}
-.hero-cta:hover{color:var(--acid)}
 
 .work{padding:clamp(78px,11vw,165px) 0 clamp(80px,11vw,145px);position:relative;background:var(--paper)}
 .section-lead{display:grid;column-gap:40px;grid-template-columns:minmax(0,1.7fr) minmax(170px,.45fr);align-items:end;margin-bottom:clamp(40px,6vw,87px)}
@@ -185,15 +170,6 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid curre
   .mast nav a{font-size:.84rem}
   .motion{grid-column:2;grid-row:1;min-height:40px}
   .brand{font-size:.82rem;gap:8px}
-  .hero{min-height:590px;height:calc(100svh - 90px);max-height:780px}
-  .hero-image{background-position:62% 62%}
-  .hero-grading{background:linear-gradient(90deg,#101509ba,#19190d32),linear-gradient(0deg,#15180de9,transparent 63%)}
-  .hero-inner{padding-top:clamp(77px,13vh,150px);padding-bottom:29px}
-  .hero h1{font-size:clamp(84px,20vw,143px);letter-spacing:-.061em}
-  .hero h1 em{font-size:.865em}
-  .hero-footer{display:block;margin-top:28px}
-  .hero-footer p{font-size:1rem;max-width:304px;margin-bottom:10px}
-  .hero-cta span{width:30px;height:30px}
   .section-lead,.feature,.feature-shadow,.about-layout,.research-layout,.case-body,.case-with-art{grid-template-columns:minmax(0,1fr)}
   .section-lead h2,.research h2,.about h2{font-size:clamp(72px,15.8vw,122px)}
   .lead-summary{max-width:100%;margin-top:20px}
@@ -214,8 +190,6 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid curre
   .contact-links{gap:12px}
 }
 @media(max-width:365px){
-  .hero h1{font-size:23vw}
-  .hero h1 em{font-size:.865em}
   .micro{font-size:.74rem}
   .section-lead h2,.research h2,.about h2{font-size:20vw}
   .filters{gap:5px}
