@@ -16,9 +16,6 @@ test('server serves the homepage shell and bundled frontend assets', async () =>
   const bundle = await get(js);
   assert.equal(bundle.status, 200);
   assert.match(bundle.headers.get('content-type'), /javascript/);
-  for (const file of ['/media/dawn-reservoir.webp', '/media/dawn-reservoir-mobile.webp']) {
-    assert.equal((await get(file)).headers.get('content-type'), 'image/webp');
-  }
   assert.equal((await get('/media/companion-still.webp')).headers.get('content-type'), 'image/webp');
   for (const file of ['/media/ashidu-companion.glb', '/media/companion-low.glb']) {
     const model = await get(file);

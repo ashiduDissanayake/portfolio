@@ -34,6 +34,6 @@ The site’s 3D companion is an original Blender model based on [Ashidu's public
 
 To regenerate the runtime models and still pose, run `blender -b -t 3 -P scripts/model-companion.py` with Blender 4.3 or later. The generated media is committed so the site build does not require Blender.
 
-## Dawn opening
+## Murmuration opening
 
-The opening scene pairs an original Sri Lankan highland reservoir image with the same flock used through the portfolio. In the sky, the birds form short greetings and then return to free flight. The dawn landscape uses separate desktop and mobile WebP crops.
+The hero moves a perspective camera from a distant view toward a live 3D flock over a procedurally shaded horizon. The birds run a fixed-step simulation with local alignment, separation and a moving flight path. A tap or the **Stir the flock** control sends a bank through the group. Three.js uses an instanced mesh on WebGL, with a Canvas renderer projecting the same world positions when WebGL is unavailable. The Motion control freezes the scene and collapses the camera travel to one screen.

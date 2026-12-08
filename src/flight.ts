@@ -1,4 +1,3 @@
-import { createDawnFlight } from './dawn-flight';
 import {
   BufferAttribute, BufferGeometry, InstancedBufferAttribute, InstancedBufferGeometry,
   Mesh, PerspectiveCamera, Scene, ShaderMaterial, Vector3, WebGLRenderer,
@@ -125,7 +124,6 @@ void main() {
   vec3 tracer = mix(vec3(.62,.78,.50),vec3(.96,1.,.83),sheen);
   if (mode > 2.5) tracer = mix(vec3(.52,.80,.81),vec3(.87,1.,.99),sheen);
   vec3 col = mode < .5 ? sunlit : mode < 1.5 ? ink : tracer;
-  if (mode > 3.5) col = mix(vec3(.12,.135,.16),vec3(.32,.29,.31),sheen);
   gl_FragColor = vec4(col, fade * (mode < .5 ? .64 + .34 * sheen : .92));
 }
 `;
@@ -163,13 +161,11 @@ export function mountFlight(canvas: HTMLCanvasElement) {
   const targets = [...document.querySelectorAll<HTMLElement>('[data-assembly]')];
   const hero = document.querySelector<HTMLElement>('.hero')!;
   const work = document.querySelector<HTMLElement>('#work')!;
-  const sky = createDawnFlight();
-  let greeting = '', parallax = -1;
   const awards = document.querySelector<HTMLElement>('#recognition')!;
   const research = document.querySelector<HTMLElement>('#research')!;
   const about = document.querySelector<HTMLElement>('#about')!;
   const contact = document.querySelector<HTMLElement>('#contact')!;
-  const readable = [...document.querySelectorAll<HTMLElement>('.dawn-signature, .feature-copy, .recognition-spotlights, .recognition-records, .research-paper, .timeline, .contact-links')];
+  const readable = [...document.querySelectorAll<HTMLElement>('.feature-copy, .recognition-spotlights, .recognition-records, .research-paper, .timeline, .contact-links')];
   const random = generator(8074);
   const max = renderer ? 1100 : 840;
   const bases = Array.from({ length: max }, () => ({
@@ -230,7 +226,7 @@ export function mountFlight(canvas: HTMLCanvasElement) {
   const activeBird = (i: number) => birds[Math.floor(i * birds.length / count)];
 
   function paintWings(ctx: CanvasRenderingContext2D) {
-    const tones = ['#d9d496d9', '#3f5638d6', '#dfeabde9', '#d2f0ebe6', '#26303bc6'];
+    const tones = ['#d9d496d9', '#3f5638d6', '#dfeabde9', '#d2f0ebe6'];
     ctx.clearRect(0, 0, width, height);
     let x = 0, y = 0, c = 0, s = 0;
     const corner = (u: number, v: number) => ctx.lineTo(x + u*c - v*s, y + u*s + v*c);
@@ -281,16 +277,14 @@ export function mountFlight(canvas: HTMLCanvasElement) {
     const yOffset = scrollY - priorScroll;
     priorScroll = scrollY;
     const a = hero.getBoundingClientRect();
-    const dawn = sky.update(dt, width, a, scrollY);
-    if (greeting !== dawn.phrase) {
-      greeting = dawn.phrase;
-      canvas.dataset.greeting = greeting;
-    }
-    if (parallax !== dawn.parallax) {
-      parallax = dawn.parallax;
-      hero.style.setProperty('--dawn-parallax', parallax.toFixed(2) + 'px');
-    }
     const w = work.getBoundingClientRect();
+    if (w.top >= height) {
+      if (canvas.style.visibility !== 'hidden') canvas.style.visibility = 'hidden';
+      ready = false;
+      queue();
+      return;
+    }
+    if (canvas.style.visibility) canvas.style.removeProperty('visibility');
     const award = awards.getBoundingClientRect();
     const r = research.getBoundingClientRect();
     const b = about.getBoundingClientRect();
@@ -355,10 +349,9 @@ export function mountFlight(canvas: HTMLCanvasElement) {
       const formY = guideY + point[1] * aperture;
       const releaseX = guideX + (bird.along * .47 + flyArc * .41) * aperture;
       const releaseY = guideY + (bird.branch * .09 + wave * .065 - .28) * aperture;
-      const opening = sky.sample(bird, i, count);
-      const destX = mix(mix(flyX, mix(formX, releaseX, sweep), weight), opening.x, dawn.weight);
-      const destY = mix(mix(flyY, mix(formY, releaseY, sweep), weight), opening.y, dawn.weight);
-      const destZ = mix(mix(airZ, point[2] * 8 + sweep * 2.1, weight), opening.z, dawn.weight);
+      const destX = mix(flyX, mix(formX, releaseX, sweep), weight);
+      const destY = mix(flyY, mix(formY, releaseY, sweep), weight);
+      const destZ = mix(airZ, point[2] * 8 + sweep * 2.1, weight);
       if (!ready) {
         bird.x = destX;
         bird.y = destY;
@@ -367,9 +360,9 @@ export function mountFlight(canvas: HTMLCanvasElement) {
       bird.y -= yOffset * (weight * .90);
       let ax = (destX - bird.x) * 53;
       let ay = (destY - bird.y) * 53;
-      if (time - pointer.at < .55 && weight < .75 && opening.mingling < .2) {
+      if (time - pointer.at < .55 && weight < .75) {
         const dx = bird.x - pointer.x, dy = bird.y - pointer.y;
-        const influence = clamp(1 - Math.hypot(dx, dy) / 94) * mix(50, 15, dawn.weight);
+        const influence = clamp(1 - Math.hypot(dx, dy) / 94) * 50;
         ax += dx * influence;
         ay += dy * influence;
       }
@@ -391,13 +384,11 @@ export function mountFlight(canvas: HTMLCanvasElement) {
       looks[4 * i] = bird.layer;
       looks[4 * i + 1] = bird.phase;
       const near = .012 + Math.pow(bird.layer, 2.7) * (mobile ? .026 : .043);
-      const dawnSize = mix(.010 + Math.pow(bird.layer, 2.5)*(mobile ? .021 : .031),
-        .0095 + bird.layer * (mobile ? .014 : .018), opening.mingling);
-      looks[4 * i + 2] = mix(mix(near, (mobile ? .020 : .021) + bird.layer * .009, weight) * (1 + sweep * .4), dawnSize, dawn.weight);
+      looks[4 * i + 2] = mix(near, (mobile ? .020 : .021) + bird.layer * .009, weight) * (1 + sweep * .4);
       const onPlate = (rect: DOMRect) => bird.y >= rect.top && bird.y <= rect.bottom && bird.x >= rect.left && bird.x <= rect.right;
-      const tone = dawn.weight > .40 && bird.y < a.bottom ? 4 : onPlate(second) ? 3 : onPlate(first) ? 2 :
+      const tone = onPlate(second) ? 3 : onPlate(first) ? 2 :
         ((bird.y >= w.top && bird.y < award.top) || (bird.y >= b.top && bird.y < c.top)) ? 1 : 0;
-      let opacity = tone === 4 ? opening.presence : 1;
+      let opacity = 1;
       if (tone < 2) {
         for (const rect of clear) {
           const gap = Math.max(rect.left - bird.x, bird.x - rect.right, rect.top - bird.y, bird.y - rect.bottom);
@@ -465,6 +456,6 @@ export function mountFlight(canvas: HTMLCanvasElement) {
     material.dispose();
     renderer?.dispose();
     delete canvas.dataset.renderer;
-    delete canvas.dataset.greeting;
+    canvas.style.removeProperty('visibility');
   };
 }

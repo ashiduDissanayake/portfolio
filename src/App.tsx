@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useState } from 'react';
 import { projects, tracks, type Detail, type Project } from './catalogue';
 import RecognitionSection from './RecognitionSection';
 import Companion from './Companion';
+import MurmurationHero from './MurmurationHero';
 
 const github = 'https://github.com/ashiduDissanayake';
 const linkedin = 'https://www.linkedin.com/in/ashidu-dissanayake-2b3609279/';
@@ -36,20 +37,6 @@ function Header({ isCase, moving, onMotion }: { isCase: boolean; moving: boolean
     <button className="motion" type="button" aria-pressed={!moving}
       aria-label={moving ? 'Pause motion' : 'Resume motion'} onClick={onMotion}><i/>Motion</button>
   </header>;
-}
-
-function Hero() {
-  return <section id="top" className="hero">
-    <picture className="dawn-landscape" aria-hidden="true">
-      <source media="(max-width: 720px)" srcSet="/media/dawn-reservoir-mobile.webp"/>
-      <img src="/media/dawn-reservoir.webp" alt="" width="1672" height="941" fetchPriority="high"/>
-    </picture>
-    <div className="dawn-shade" aria-hidden="true"/>
-    <div className="wrap dawn-signature">
-      <h1>Ashidu Dissanayake</h1>
-      <a href="#work" className="dawn-entry">Explore the work<span aria-hidden="true"/></a>
-    </div>
-  </section>;
 }
 
 function ProjectSchematic({ mode }: { mode: 'hydrapath' | 'shadow' }) {
@@ -295,7 +282,7 @@ export default function App() {
     <Header isCase={!!slug} moving={moving} onMotion={() => setMoving(x => !x)}/>
     <Companion moving={moving} onCase={!!slug}/>
     {!slug && <canvas id="flight" aria-hidden="true"/>}
-    {slug ? <CasePage slug={slug}/> : <main id="main" tabIndex={-1}><Hero/><Work/><RecognitionSection/><Research/><About/></main>}
+    {slug ? <CasePage slug={slug}/> : <main id="main" tabIndex={-1}><MurmurationHero moving={moving}/><Work/><RecognitionSection/><Research/><About/></main>}
     <Contact isCase={!!slug}/>
   </>;
 }

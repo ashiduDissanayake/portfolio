@@ -1,0 +1,106 @@
+.mast-home {margin-bottom:-71px}
+.mast.mast-sky {
+  background:linear-gradient(180deg,#142231a8 0%,#1422310c 95%);
+  color:#f5efe5;
+  border-color:#eceded21;
+}
+.mast-sky .mark i,.mast-sky .motion i {background:#dfbca8}
+.mast-sky .motion i {border-color:#dfbca8}
+.mast-sky .motion[aria-pressed=true] i {background:transparent}
+.mast-sky .brand span:last-child {display:none}
+.mast-sky .brand {min-width:44px;min-height:44px}
+.hero {
+  --scene-height:max(520px,100svh);
+  position:relative;
+  isolation:isolate;
+  z-index:3;
+  height:calc(var(--scene-height) + clamp(290px,62svh,680px));
+  color:#faf4e8;
+  background:#182634;
+}
+.hero[data-motion=off] {height:var(--scene-height)}
+.murmuration-stage {
+  position:sticky;
+  top:0;
+  height:var(--scene-height);
+  overflow:hidden;
+  background:
+    radial-gradient(ellipse at 74% 59%,#c19a859c,transparent 48%),
+    linear-gradient(180deg,#26374d 3%,#757081 54%,#384654 80%,#202d38);
+}
+.murmuration-field,.murmuration-field canvas,.murmuration-vignette {position:absolute;inset:0}
+.murmuration-field {touch-action:pan-y}
+.murmuration-field canvas {display:block;width:100%;height:100%;pointer-events:none}
+.murmuration-field:not([data-renderer]) canvas {visibility:hidden}
+.murmuration-vignette {
+  background:
+    linear-gradient(0deg,#111d27bb 0%,#111d274f 15%,transparent 34%),
+    radial-gradient(ellipse at 51% 48%,transparent 60%,#1422313d 100%);
+  pointer-events:none;
+}
+.murmuration-credit {
+  position:absolute;
+  left:var(--margin);right:var(--margin);
+  bottom:clamp(31px,6.8svh,72px);
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-end;
+  gap:19px;
+  pointer-events:none;
+}
+.murmuration-credit h1 {
+  font:400 clamp(42px,5.1vw,78px)/.92 var(--display);
+  letter-spacing:-.038em;
+  text-wrap:balance;
+  text-shadow:0 2px 32px #0a1729a1;
+}
+.murmuration-controls {
+  display:flex;
+  align-items:center;
+  gap:clamp(12px,2.0vw,27px);
+  pointer-events:auto;
+}
+.murmuration-stir,.murmuration-work {
+  min-height:44px;
+  display:inline-flex;
+  align-items:center;
+  font-size:.9rem;
+  font-weight:630;
+  white-space:nowrap;
+}
+.murmuration-stir {
+  color:#eee2dc;
+  padding:0;
+  border:0;
+  border-bottom:1px solid transparent;
+  background:transparent;
+}
+.murmuration-stir:hover {border-bottom-color:#e2d4c8}
+.murmuration-work {
+  color:#f8ede2;
+  text-decoration:none;
+  border-bottom:1px solid #dabca9a0;
+  padding:0 3px;
+}
+.murmuration-work:hover {border-color:#fff}
+.murmuration-cue {
+  position:absolute;
+  pointer-events:none;
+  left:50%;bottom:23px;
+  transform:translateX(-50%);
+  display:flex;
+  gap:9px;
+  align-items:center;
+  font-size:.84rem;
+  color:#f0e1db;
+  white-space:nowrap;
+}
+.murmuration-cue span {width:1px;height:14px;background:#e4c9ba}
+@media(max-width:720px) {
+  .mast-home {margin-bottom:-90px}
+  .hero {height:calc(var(--scene-height) + 53svh)}
+  .murmuration-credit {align-items:flex-start;flex-direction:column;gap:10px;bottom:57px}
+  .murmuration-credit h1 {font-size:clamp(33px,11vw,56px);letter-spacing:-.04em}
+  .murmuration-controls {gap:21px;flex-direction:row-reverse}
+  .murmuration-cue {left:var(--margin);bottom:24px;transform:none}
+}
