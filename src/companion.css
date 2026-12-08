@@ -1,0 +1,83 @@
+.companion {
+  --rail-width: clamp(96px, 10vw, 156px);
+  --walk-scale: 1;
+  position: fixed;
+  z-index: 5;
+  width: var(--rail-width);
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.companion:not([data-chapter]) {visibility:hidden}
+.companion-stage {
+  position: absolute;
+  width: 0;
+  height: 0;
+  transform: translate3d(var(--walk-x,0px),var(--walk-y,0px),0);
+}
+.companion-view {
+  position: absolute;
+  width: calc(300px * var(--walk-scale));
+  height: calc(300px * var(--walk-scale));
+  left: calc(-150px * var(--walk-scale));
+  top: calc(-272px * var(--walk-scale));
+  pointer-events: none;
+}
+.companion-view :is(canvas,img) {display:block;width:100%;height:100%}
+.companion:not([data-renderer=still]) img {display:none}
+.companion-footprint {
+  position:absolute;
+  width:calc(76px * var(--walk-scale));
+  height:calc(15px * var(--walk-scale));
+  border-radius:50%;
+  transform:translate(-50%,-30%);
+  border:1px solid #d4e0ad81;
+  background:radial-gradient(ellipse,#17241954 0%,#17241930 60%,transparent 72%);
+}
+.companion[data-walking=true] .companion-footprint {border-color:#c4d58b47}
+.companion-target {
+  position:absolute;
+  pointer-events:auto;
+  left:0;
+  top:calc(-252px * var(--walk-scale));
+  transform:translateX(-50%);
+  width:max(44px,calc(114px * var(--walk-scale)));
+  height:calc(255px * var(--walk-scale));
+  color:var(--acid);
+  border-radius:30% 30% 14% 14%;
+}
+.companion-target:focus-visible {outline-color:#8da64f}
+.companion-label {
+  position:absolute;
+  top:calc(100% + 5px);
+  left:50%;
+  transform:translateX(-50%);
+  width:max-content;
+  max-width:calc(var(--rail-width) - 27px);
+  min-height:24px;
+  display:grid;
+  place-items:center;
+  text-align:center;
+  border:1px solid #b5c3778c;
+  background:#141e1b;
+  color:#edf4c6;
+  font:660 .73rem/1.14 DM,Arial,sans-serif;
+  padding:4px 7px;
+  transition:opacity .18s ease, visibility .18s ease;
+}
+.companion-target:not(:hover,:focus-visible) .companion-label,
+.companion[data-walking=true] .companion-target:not(:focus-visible) .companion-label {visibility:hidden;opacity:0}
+.companion-live :is(.work,.recognition-section,.research,.about,.case,.contact) > .wrap {
+  padding-right:max(var(--margin), calc(clamp(96px,10vw,156px) + 7px));
+}
+.motion-off {scroll-behavior:auto}
+@media(max-width:720px){
+  .companion {--rail-width:48px}
+  .companion-live .case-with-art h1 {font-size:clamp(47px, 14vw, 82px)}
+  .companion-live :is(.work,.recognition-section,.research,.about,.case,.contact) > .wrap {
+    padding-right:max(var(--margin), 53px);
+  }
+  .companion-label {
+    left:auto;right:0;transform:none;max-width:102px
+  }
+}
