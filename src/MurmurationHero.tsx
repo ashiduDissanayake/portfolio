@@ -7,9 +7,11 @@ export default function MurmurationHero({ moving }: { moving: boolean }) {
   const canvasHost = useRef<HTMLDivElement>(null);
   const scene = useRef<ReturnType<typeof mountMurmuration>>(undefined);
   const motion = useRef(moving);
+  const greetingRequested = useRef(false);
 
   useEffect(() => {
     motion.current = moving;
+    if (!moving) greetingRequested.current = false;
     scene.current?.setMotion(moving);
   }, [moving]);
 
@@ -24,7 +26,9 @@ export default function MurmurationHero({ moving }: { moving: boolean }) {
       if (!entry.isIntersecting) return;
       observer.disconnect();
       void import('./murmuration/show').then(({ mountMurmuration }) => {
-        if (!abandoned) scene.current = mountMurmuration(hero,host,motion.current);
+        if (abandoned) return;
+        scene.current = mountMurmuration(hero,host,motion.current);
+        if (greetingRequested.current) scene.current?.greet();
       }).catch(() => { /* The title and portfolio links are always present. */ });
     });
     observer.observe(hero);
@@ -41,15 +45,20 @@ export default function MurmurationHero({ moving }: { moving: boolean }) {
       <div className="murmuration-field" ref={canvasHost} aria-hidden="true"/>
       <div className="murmuration-vignette" aria-hidden="true"/>
       <div className="murmuration-credit">
-        <h1>Ashidu Dissanayake</h1>
-        <div className="murmuration-controls">
-          {moving && <button type="button" className="murmuration-stir" onClick={() => scene.current?.stir()}>
-            Stir the flock
-          </button>}
+        <div className="murmuration-identity">
+          <h1>Ashidu Dissanayake</h1>
           <a href="#work" className="murmuration-work">Selected work</a>
         </div>
+        {moving && <div className="murmuration-controls">
+          <button type="button" className="murmuration-greet" onClick={() => {
+            if (scene.current) scene.current.greet();
+            else greetingRequested.current = true;
+          }}>
+            Say hello
+          </button>
+          <p className="murmuration-cue"><span aria-hidden="true"/>Scroll to follow</p>
+        </div>}
       </div>
-      {moving && <p className="murmuration-cue"><span aria-hidden="true"/>Scroll to fly closer</p>}
     </div>
   </section>;
 }

@@ -7,23 +7,13 @@ export function randomSource(seed: number) {
 }
 
 type Tap = { x: number; y: number; z: number; at: number };
-type Temperament = { along: number; ring: number; side: number; depth: number; phase: number; size: number };
 const cellSize = 3.6;
-const grid = { x: 32, y: 14, z: 24 };
+const grid = { x: 34, y: 16, z: 28 };
 const bins = grid.x*grid.y*grid.z;
-const cell = (x: number, y: number, z: number) => x + grid.x*(y+grid.y*z);
 const neighbors = [-1, 1, -grid.x, grid.x, -grid.x*grid.y, grid.x*grid.y];
 
 export function createFlock(total: number) {
   const random = randomSource(14061);
-  const temperaments: Temperament[] = Array.from({ length: total }, (_, i) => {
-    const angle = random()*Math.PI*2;
-    return {
-      along: (i + random())/total*2-1,
-      ring: Math.sqrt(random()), side: Math.cos(angle), depth: Math.sin(angle),
-      phase: random()*Math.PI*2, size: .19+random()*.26,
-    };
-  });
   const positions = new Float32Array(3*total);
   const velocity = new Float32Array(3*total);
   const poses = new Float32Array(4*total);
@@ -34,65 +24,65 @@ export function createFlock(total: number) {
   const motion = new Float32Array(bins*3);
   const signal = new Float32Array(total);
   const influence = new Float32Array(bins);
-  const springs = new Float32Array(3);
   const center = { x: 0, y: 0, z: 0 };
   let taps: Tap[] = [];
-  let clock = 0, turnCos = 1, turnSin = 0;
+  let clock = 0, yaw = 0, cos = 1, sin = 0;
+  let greeting: { points: Float32Array; start: number } | undefined;
+  let driftX = 0, driftY = 0, driftZ = 0;
+  let width = 18, height = 6, depth = 8;
 
-  function flow(t: number) {
-    center.x = 5.5*Math.sin(t*.207+.65) + 2.3*Math.sin(t*.51);
-    center.y = 16 + 1.45*Math.sin(t*.39+.2);
-    center.z = -49 + 3.7*Math.sin(t*.21+.25);
-    const turn = .69*Math.sin(t*.24+.12) + .19*Math.sin(t*.57-.22);
-    turnCos = Math.cos(turn);
-    turnSin = Math.sin(turn);
+  function weather() {
+    const x = 6.9*Math.sin(clock*.285-.65) + 2.6*Math.sin(clock*.53+.6);
+    const y = 16.2 + 1.9*Math.sin(clock*.31+.62);
+    const z = -57 + 5.6*Math.sin(clock*.235+.4);
+    driftX = 1.9665*Math.cos(clock*.285-.65)+1.378*Math.cos(clock*.53+.6);
+    driftY = .589*Math.cos(clock*.31+.62);
+    driftZ = 1.316*Math.cos(clock*.235+.4);
+    center.x = x; center.y = y; center.z = z;
+
+    // A slowly turning volume of air shapes the flock. Birds carry their own
+    // positions and velocities through it, including after the camera stops.
+    yaw = .82*Math.sin(clock*.22+.85) + .39*Math.sin(clock*.49);
+    cos = Math.cos(yaw); sin = Math.sin(yaw);
+    width = 17.9 + 4.3*Math.sin(clock*.33+.24);
+    height = 6.7 + 1.4*Math.sin(clock*.42+1.8);
+    depth = 8.1 + 2.2*Math.sin(clock*.28+3.0);
   }
 
-  function pocket(bird: Temperament, t: number) {
-    const u = clamp(bird.along+.028*Math.sin(t*.81+bird.phase), -1, 1);
-    const arc = u*3.05 - t*.67;
-    const curl = Math.sin(arc);
-    const compact = .68 + .30*Math.sin(t*.32+1.1);
-    const taper = Math.sqrt(1-.96*u*u);
-    const round = bird.ring*(.68+.32*compact)*taper;
-    const ride = bird.side*round;
-    const thickness = bird.depth*round;
-    const bank = .48*Math.sin(arc-.38) + .52*Math.sin(t*.36-.7);
-    const cross = Math.cos(bank)*ride-Math.sin(bank)*thickness;
-    const behind = Math.sin(bank)*ride+Math.cos(bank)*thickness;
-    const length = u*(15.2+6.8*compact) + 3.8*Math.sin(arc*.84+.5) + ride*2.5;
-    const depth = 7.7*Math.cos(arc*.79) + u*5.9*Math.sin(t*.43-.4) + behind*7.4;
-    springs[0] = center.x + turnCos*length - turnSin*depth;
-    springs[1] = center.y + curl*(3.1+2.4*compact) - 1.45*Math.sin(arc*1.9) + cross*(3.8+2.3*compact);
-    springs[2] = center.z + turnSin*length + turnCos*depth;
-  }
-
-  flow(0);
+  weather();
   for (let i = 0; i < total; i++) {
-    pocket(temperaments[i], 0);
     const k = i*3;
-    positions.set(springs, k);
-    velocity[k] = .8 + Math.cos(temperaments[i].phase)*1.5;
-    velocity[k+1] = .2;
-    velocity[k+2] = -.6;
-    poses[i*4] = temperaments[i].size;
-    poses[i*4+1] = temperaments[i].phase;
+    const azimuth = random()*Math.PI*2, pitch = 2*random()-1;
+    const radius = Math.cbrt(random())*(.92+random()*.19);
+    const along = Math.cos(azimuth)*Math.sqrt(1-pitch*pitch)*radius;
+    const cross = Math.sin(azimuth)*Math.sqrt(1-pitch*pitch)*radius;
+    positions[k] = center.x + along*width*cos-cross*depth*sin;
+    positions[k+1] = center.y + pitch*height*radius + 3.4*Math.sin(along*2.35+.3);
+    positions[k+2] = center.z + along*width*sin+cross*depth*cos;
+    velocity[k] = 2.9*cos + random()*.8;
+    velocity[k+1] = .3;
+    velocity[k+2] = 2.9*sin;
+    poses[i*4] = .087+Math.pow(random(),1.55)*.234;
+    poses[i*4+1] = random()*Math.PI*2;
   }
 
   function step(dt: number) {
     clock += dt;
-    flow(clock);
-    taps = taps.filter(tap => clock-tap.at < 2.6);
+    weather();
+    taps = taps.filter(tap => clock-tap.at < 2.9);
+    const greetingAge = greeting ? clock-greeting.start : 0;
+    if (greetingAge >= 7.2) greeting = undefined;
+    const form = greeting ? ease(clamp(greetingAge/1.2))*ease(clamp((7.2-greetingAge)/1.8)) : 0;
     heads.fill(-1);
     population.fill(0);
     motion.fill(0);
     influence.fill(0);
     for (let i = 0; i < total; i++) {
       const k = 3*i;
-      const gx = clamp(Math.floor(positions[k]/cellSize)+16, 1, grid.x-2);
-      const gy = clamp(Math.floor(positions[k+1]/cellSize)+1, 1, grid.y-2);
-      const gz = clamp(Math.floor((positions[k+2]+91)/cellSize), 1, grid.z-2);
-      const c = cell(gx, gy, gz);
+      const gx = clamp(Math.floor(positions[k]/cellSize)+17, 1, grid.x-2);
+      const gy = clamp(Math.floor(positions[k+1]/cellSize)+2, 1, grid.y-2);
+      const gz = clamp(Math.floor((positions[k+2]+109)/cellSize), 1, grid.z-2);
+      const c = gx + grid.x*(gy+grid.y*gz);
       cells[i] = c;
       next[i] = heads[c];
       heads[c] = i;
@@ -103,60 +93,77 @@ export function createFlock(total: number) {
       influence[c] += signal[i];
     }
 
-    const damping = Math.exp(-dt*1.50);
     for (let i = 0; i < total; i++) {
       const k = i*3, look = i*4, c = cells[i];
-      const bird = temperaments[i];
       const x = positions[k], y = positions[k+1], z = positions[k+2];
       const vx = velocity[k], vy = velocity[k+1], vz = velocity[k+2];
-      pocket(bird, clock);
-      let ax = 2.22*(springs[0]-x), ay = 2.22*(springs[1]-y), az = 2.22*(springs[2]-z);
+      const dx = x-center.x, dz = z-center.z;
+      const along = (dx*cos+dz*sin)/width;
+      const cross = (-dx*sin+dz*cos)/depth;
+      const curl = Math.sin(along*2.9-clock*1.12+cross*.48);
+      const swell = 3.7*curl + 1.3*Math.sin(along*5.4+clock*.54);
+      const lift = (y-center.y-swell)/height;
+      const spread = Math.hypot(along,cross,lift);
+      // A soft boundary admits outliers and sets the density without assigning
+      // any bird a slot. The volume folds when horizontal and vertical flow meet.
+      const restoring = clamp((spread-.83)*1.93,-.18,1.85);
+      const ux = 4.5*cross - restoring*along*width + 1.4*Math.cos(clock*.54+lift*2.18);
+      const uz = -3.8*along - restoring*cross*depth + .84*Math.sin(clock*.93+lift*3.1);
+      const uy = 1.8*Math.cos(along*2.8-clock*1.1) - lift*(.48+restoring*height) + 1.84*cross*curl;
+      let ax = 1.22*(driftX+ux*cos-uz*sin-vx);
+      let ay = 1.54*(driftY+uy-vy);
+      let az = 1.22*(driftZ+ux*sin+uz*cos-vz);
+
       let count = population[c], mx = motion[c*3], my = motion[c*3+1], mz = motion[c*3+2];
       let change = influence[c];
       for (const offset of neighbors) {
         const near = c+offset, v = near*3;
         count += population[near];
-        mx += motion[v];
-        my += motion[v+1];
-        mz += motion[v+2];
+        mx += motion[v]; my += motion[v+1]; mz += motion[v+2];
         change += influence[near];
       }
-      ax += (mx/count-vx)*.51;
-      ay += (my/count-vy)*.51;
-      az += (mz/count-vz)*.51;
+      ax += (mx/count-vx)*.64;
+      ay += (my/count-vy)*.64;
+      az += (mz/count-vz)*.64;
 
       let other = heads[c], visited = 0;
-      while (other !== -1 && visited < 10) {
+      while (other !== -1 && visited < 11) {
         if (other !== i) {
           const j = other*3;
-          const dx = x-positions[j], dy = y-positions[j+1], dz = z-positions[j+2];
-          const d = dx*dx+dy*dy+dz*dz;
-          if (d < .81 && d > .0001) {
-            const repel = (.81-d)*1.5;
-            ax += repel*dx; ay += repel*dy; az += repel*dz;
+          const rx = x-positions[j], ry = y-positions[j+1], rz = z-positions[j+2];
+          const d = rx*rx+ry*ry+rz*rz;
+          if (d < .60 && d > .0001) {
+            const repel = (.60-d)*2.65;
+            ax += repel*rx; ay += repel*ry; az += repel*rz;
           }
         }
-        other = next[other];
-        visited++;
+        other = next[other]; visited++;
       }
+
       let ripple = 0;
       for (const tap of taps) {
-        const dx = x-tap.x, dy = y-tap.y, dz = z-tap.z;
-        const dist = Math.hypot(dx,dy,dz);
-        const age = clock-tap.at;
-        const wave = clamp(1-Math.abs(dist-(2+age*29))/7.2) * Math.exp(-age*.74);
-        const spread = wave*6.5/(dist+1);
-        ax += dx*spread;
-        ay += dy*spread + wave*(4.2+.65*bird.side);
-        az += dz*spread;
-        ripple = Math.max(ripple, wave);
+        const tx=x-tap.x, ty=y-tap.y, tz=z-tap.z;
+        const dist=Math.hypot(tx,ty,tz), age=clock-tap.at;
+        const wave=clamp(1-Math.abs(dist-(1.6+age*25))/6.2)*Math.exp(-age*.63);
+        const outward = wave*9.3/(dist+1.4);
+        ax += tx*outward;
+        ay += ty*outward+wave*6.0;
+        az += tz*outward;
+        ripple=Math.max(ripple,wave);
       }
-      const pulse = signal[i] = Math.max(ripple, signal[i]*.90, change/count*.91);
-      poses[look+2] = clamp(.48*Math.sin(bird.along*3.4-clock*.67) - ax*.045 + pulse*.75, -.99, .99);
+      const pulse = signal[i] = Math.max(ripple,signal[i]*.90,change/count*.90);
+      if (greeting) {
+        const points = greeting.points;
+        const flutter = Math.sin(clock*2.1+poses[look+1]);
+        ax = mix(ax,(points[k]-x)*9.6-vx*5.5+flutter*.32,form);
+        ay = mix(ay,(points[k+1]-y)*9.6-vy*5.5+flutter*.40,form);
+        az = mix(az,(points[k+2]-z)*9.6-vz*5.5,form);
+      }
+      poses[look+2] = clamp(.54*curl-ax*.063+pulse*.61,-.98,.98);
       poses[look+3] = pulse;
-      velocity[k] = (vx+dt*ax)*damping;
-      velocity[k+1] = (vy+dt*ay)*damping;
-      velocity[k+2] = (vz+dt*az)*damping;
+      velocity[k] = vx+dt*ax;
+      velocity[k+1] = vy+dt*ay;
+      velocity[k+2] = vz+dt*az;
       positions[k] = x+dt*velocity[k];
       positions[k+1] = y+dt*velocity[k+1];
       positions[k+2] = z+dt*velocity[k+2];
@@ -164,10 +171,19 @@ export function createFlock(total: number) {
   }
 
   function stir(x = center.x, y = center.y, z = center.z) {
-    taps = [...taps.slice(-2), { x, y, z, at: clock }];
+    taps = [...taps.slice(-2), { x,y,z,at:clock }];
   }
 
-  return { positions, velocity, poses, total, center, step, stir };
+  return {
+    positions,velocity,poses,total,center,step,stir,
+    greet(points: Float32Array) { greeting = { points, start:clock }; },
+    flight() { greeting = undefined; },
+    get greeting() {
+      if (!greeting) return undefined;
+      const age = clock-greeting.start;
+      return age < 2.85 ? 'gathering' : age < 5.4 ? 'formed' : 'releasing';
+    },
+  };
 }
 
 export type Flock = ReturnType<typeof createFlock>;

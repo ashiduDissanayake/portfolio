@@ -1,7 +1,8 @@
-import { PerspectiveCamera, Vector3 } from 'three';
+import { CatmullRomCurve3, PerspectiveCamera, Vector3 } from 'three';
 import { drawAtmosphere } from './atmosphere';
 import { canvasBirds, webGLBirds, type BirdView } from './bird-view';
 import { clamp, createFlock, ease, mix } from './flock';
+import { helloTargets } from './greeting';
 
 function mark(canvas: HTMLCanvasElement) {
   canvas.setAttribute('aria-hidden', 'true');
@@ -12,13 +13,16 @@ export function mountMurmuration(section: HTMLElement, host: HTMLElement, initia
   const stage = host.parentElement!;
   const controller = new AbortController();
   const { signal } = controller;
-  const ground = mark(document.createElement('canvas'));
-  const atmosphere = drawAtmosphere(ground);
-  if (!atmosphere) return;
   const small = matchMedia('(max-width: 720px)').matches;
+  const ground = mark(document.createElement('canvas'));
+  const atmosphere = drawAtmosphere(ground,small,signal,() => {
+    dirty = true;
+    schedule();
+  });
+  if (!atmosphere) return;
   let surface = mark(document.createElement('canvas'));
   const gl = surface.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'low-power' });
-  const flock = createFlock(gl ? (small ? 1460 : 2780) : (small ? 760 : 1480));
+  const flock = createFlock(gl ? (small ? 2400 : 5600) : (small ? 1340 : 2950));
   let birds: BirdView;
   if (gl) {
     try { birds = webGLBirds(surface, flock, gl); }
@@ -29,7 +33,13 @@ export function mountMurmuration(section: HTMLElement, host: HTMLElement, initia
   } else birds = canvasBirds(surface, flock);
   host.replaceChildren(ground, surface);
 
-  const camera = new PerspectiveCamera(43, 1, .15, 450);
+  const camera = new PerspectiveCamera(40,1,.15,450);
+  const arc = new CatmullRomCurve3([
+    new Vector3(-4.8,1.52,59),
+    new Vector3(-10.8,6.2,27),
+    new Vector3(-4.3,13.2,-11.9),
+    new Vector3(4.1,17.7,-39.6),
+  ]);
   const target = new Vector3();
   const probe = new Vector3();
   const viewPointer = { x:0, y:0 };
@@ -37,6 +47,7 @@ export function mountMurmuration(section: HTMLElement, host: HTMLElement, initia
   let width = 0, height = 0, pixelRatio = 0, journey = 1;
   let top = 0, visible = false, moving = initiallyMoving;
   let dirty = true, renderAt = 0, inputCount = 0;
+  let greetingScroll = 0;
   let down: { x: number; y: number; id: number } | undefined;
 
   function schedule() {
@@ -56,7 +67,7 @@ export function mountMurmuration(section: HTMLElement, host: HTMLElement, initia
       width = nextWidth;
       height = nextHeight;
       pixelRatio = nextRatio;
-      camera.fov = width < 720 ? 48 : 42;
+      camera.fov = width < 720 ? 50 : 40;
       camera.aspect = width/height;
       camera.updateProjectionMatrix();
       atmosphere?.resize(width,height,pixelRatio);
@@ -81,15 +92,14 @@ export function mountMurmuration(section: HTMLElement, host: HTMLElement, initia
   function setCamera(u: number) {
     const mobile = width < 720;
     const fly = ease(u);
-    camera.position.set(
-      mix(-3,10.4,fly)+viewPointer.x*.61,
-      mix(3.7,13.6,fly)+viewPointer.y*.23,
-      mix(mobile ? 72 : 32,mobile ? 20 : -3.5,fly),
-    );
+    arc.getPoint(fly,camera.position);
+    camera.position.x += viewPointer.x*.64;
+    camera.position.y += viewPointer.y*.22;
+    if (mobile) camera.position.z += mix(17,6,fly);
     target.set(
-      mix(mobile ? 3.7 : -1.7,mobile ? 7.1 : 3.2,fly)+viewPointer.x*.85,
-      mix(9.2,16.3,fly)+viewPointer.y*.35,
-      -53,
+      mix(mobile ? flock.center.x*.83 : -2.2,flock.center.x*.63,fly)+viewPointer.x*.85,
+      mix(9.5,flock.center.y+.75,fly)+viewPointer.y*.31,
+      mix(-61,flock.center.z-7,fly),
     );
     camera.lookAt(target);
     camera.updateMatrixWorld();
@@ -102,6 +112,7 @@ export function mountMurmuration(section: HTMLElement, host: HTMLElement, initia
     last = now;
     const next = moving ? clamp((scrollY-top)/journey) : 0;
     progress = moving && !dirty ? mix(progress,next,1-Math.exp(-delta*7)) : next;
+    if (flock.greeting && Math.abs(progress-greetingScroll) > .16) flock.flight();
     if (moving) {
       acc += delta;
       while (acc >= 1/32) {
@@ -117,17 +128,17 @@ export function mountMurmuration(section: HTMLElement, host: HTMLElement, initia
       host.dataset.renderer = birds.kind;
       const phase = progress < .16 ? 'distant' : progress < .64 ? 'ascending' : 'close';
       if (host.dataset.view !== phase) host.dataset.view = phase;
+      const greeting = flock.greeting;
+      if (greeting) {
+        if (host.dataset.greeting !== greeting) host.dataset.greeting = greeting;
+      } else if (host.dataset.greeting) delete host.dataset.greeting;
       renderAt = now+(birds.kind==='canvas' ? 30 : 12);
       dirty = false;
     }
     if (moving) schedule();
   }
 
-  function wake(
-    x = width*.55,
-    y = height*.39,
-    force = false,
-  ) {
+  function wake(x: number,y: number) {
     if (!moving) return;
     let hit = -1;
     let min = Math.pow(Math.max(27,width*.033),2);
@@ -139,9 +150,8 @@ export function mountMurmuration(section: HTMLElement, host: HTMLElement, initia
       const distance = dx*dx+dy*dy;
       if (distance < min) { min=distance; hit=i*3; }
     }
-    if (hit >= 0) flock.stir(positions[hit],positions[hit+1],positions[hit+2]);
-    else if (force) flock.stir();
-    else return;
+    if (hit < 0) return;
+    flock.stir(positions[hit],positions[hit+1],positions[hit+2]);
     host.dataset.gestures = String(++inputCount);
     schedule();
   }
@@ -190,11 +200,19 @@ export function mountMurmuration(section: HTMLElement, host: HTMLElement, initia
     setMotion(enabled: boolean) {
       moving=enabled;
       last=0;
-      if (!enabled) viewPointer.x=viewPointer.y=0;
+      if (!enabled) {
+        viewPointer.x=viewPointer.y=0;
+        flock.flight();
+      }
       dirty=true;
       schedule();
     },
-    stir: () => wake(undefined,undefined,true),
+    greet() {
+      if (!moving || flock.greeting) return;
+      greetingScroll=progress;
+      flock.greet(helloTargets(camera,flock));
+      schedule();
+    },
     dispose() {
       controller.abort();
       sizes.disconnect();

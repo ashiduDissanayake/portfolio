@@ -36,4 +36,6 @@ To regenerate the runtime models and still pose, run `blender -b -t 3 -P scripts
 
 ## Murmuration opening
 
-The hero moves a perspective camera from a distant view toward a live 3D flock over a procedurally shaded horizon. The birds run a fixed-step simulation with local alignment, separation and a moving flight path. A tap or the **Stir the flock** control sends a bank through the group. Three.js uses an instanced mesh on WebGL, with a Canvas renderer projecting the same world positions when WebGL is unavailable. The Motion control freezes the scene and collapses the camera travel to one screen.
+The hero’s camera follows an arc from the ground toward the flock. Each bird moves independently inside a changing flow field, aligning with nearby birds and banking during a disturbance. Three.js draws the flock as an instanced mesh on WebGL. The Canvas renderer projects the same world positions for browsers without WebGL.
+
+The scene uses an original, generated sky plate for distant detail and projects a separate field of close grass through the same camera. Tap a bird to send a turn through the group. **Say hello** draws the flock into a greeting for a few seconds before it opens out again. **Selected work** opens the projects directly, and **Motion** pauses the flight.
