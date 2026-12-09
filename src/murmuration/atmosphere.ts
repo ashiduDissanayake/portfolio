@@ -1,101 +1,195 @@
 import { Vector3, type PerspectiveCamera } from 'three';
-import { clamp, mix, randomSource } from './flock';
+import { clamp, ease, mix, randomSource } from './flock';
+import { type Conditions } from './conditions';
+import { makeTerrain } from './terrain';
 
-export function drawAtmosphere(canvas: HTMLCanvasElement, compact: boolean, signal: AbortSignal, update: () => void) {
-  const g = canvas.getContext('2d', {alpha:false});
-  if (!g) return null;
-  const p = new Vector3();
-  const plate = new Image();
-  plate.addEventListener('load', update, { signal, once:true });
-  plate.src = compact ? '/media/open-sky-mobile.webp' : '/media/open-sky.webp';
-  const random = randomSource(4815);
-  const grasses = Array.from({ length: compact ? 310 : 620 }, () => {
-    const z = -46+random()*84;
-    return {
-      x: (random()-.5)*107, z,
-      height:.12 + random()**1.9*.98,
-      angle:random()*6.283,
-      lean:.04+random()*.29,
-      stalk: random()>.72,
-      phase:random()*6.283,
-    };
-  });
-  let width=1, height=1;
-  let sky: CanvasGradient | undefined;
-  let land: CanvasGradient | undefined;
+type Color = [number,number,number];
+const blend = (a:Color,b:Color,t:number):Color => [mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t)];
+const color = (rgb:Color,alpha=1) => 'rgba('+rgb.map(Math.round).join(',')+','+alpha.toFixed(3)+')';
+const wrap = (n:number,range=1) => (n%range+range)%range;
+const far = new Vector3();
 
-  function resize(w: number,h: number,ratio: number) {
-    width=w; height=h;
-    canvas.width=Math.round(w*ratio);
-    canvas.height=Math.round(h*ratio);
-    g!.setTransform(ratio,0,0,ratio,0,0);
-    sky = g!.createLinearGradient(0,0,0,h);
-    sky.addColorStop(0,'#273c51');
-    sky.addColorStop(.63,'#90808a');
-    sky.addColorStop(.78,'#bc957e');
-    sky.addColorStop(1,'#262426');
-    land = g!.createLinearGradient(0,height*.45,0,height);
-    land.addColorStop(0,'#27202900');
-    land.addColorStop(.69,'#29242c16');
-    land.addColorStop(1,'#14151ae8');
+const noiseSeed = (x:number,y:number) => {
+  const n=Math.imul(x,374761393)+Math.imul(y,668265263);
+  const h=Math.imul(n^(n>>>13),1274126177);
+  return ((h^(h>>>16))>>>0)/4294967296;
+};
+
+function noise(x:number,y:number) {
+  const ix=Math.floor(x),iy=Math.floor(y),u=ease(x-ix),v=ease(y-iy);
+  return mix(mix(noiseSeed(ix,iy),noiseSeed(ix+1,iy),u),mix(noiseSeed(ix,iy+1),noiseSeed(ix+1,iy+1),u),v);
+}
+
+function cloudMap(seed:number,heavy:boolean) {
+  const map=document.createElement('canvas');
+  const w=map.width=472,h=map.height=143;
+  const g=map.getContext('2d')!;
+  const img=g.createImageData(w,h);
+  function density(u:number,v:number) {
+    const p=u*7+seed,q=v*4.2+seed;
+    return noise(p,q)*.48+noise(p*2.31,q*2.31)*.24+noise(p*4.65,q*4.65)*.15+
+      noise(p*10.1,q*10.1)*.084+noise(p*24,q*24)*.046;
+  }
+  const field=new Float32Array(w*h);
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++) field[y*w+x]=density(x/w,y/h);
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++) {
+    const k=y*w+x, idx=k*4,u=x/w,v=y/h;
+    const d=field[k];
+    const edge=ease(clamp(Math.min(u,1-u)*10))*ease(clamp(Math.min(v,1-v)*5));
+    const amount=ease(clamp((d-(heavy?.33:.44))*4.4))*edge;
+    const gradient=(d-field[Math.max(0,y-3)*w+Math.max(0,x-2)])*.65;
+    const light=clamp(.48+(1-d)*.51+gradient*2.9+(1-v)*.23);
+    img.data[idx]=(heavy?117:185)*light;
+    img.data[idx+1]=(heavy?136:203)*light;
+    img.data[idx+2]=(heavy?169:221)*light;
+    img.data[idx+3]=amount*(heavy?237:220);
+  }
+  g.putImageData(img,0,0);
+  return map;
+}
+
+export function drawAtmosphere(canvas:HTMLCanvasElement,weatherLayer:HTMLCanvasElement,compact:boolean,initial:Conditions) {
+  const g=canvas.getContext('2d',{alpha:false});
+  const effect=weatherLayer.getContext('2d');
+  if (!g || !effect) return null;
+  const terrain=makeTerrain(compact);
+  const clouds=[cloudMap(2.7,false),cloudMap(5.7,false),cloudMap(17.1,true)];
+  const random=randomSource(427817);
+  const stars=Array.from({length:compact?120:230},()=>[random(),random(),.36+random()**3*1.4,random()]);
+  const particles=Array.from({length:compact?350:660},()=>[random(),random(),.2+.8*random(),random()]);
+  let width=1,height=1;
+  let current={...initial}, wanted=initial;
+  const keys=Object.keys(initial) as Array<keyof Conditions>;
+  let travelX=0,last=0;
+  let cachedSky:CanvasGradient|undefined;
+  let paletteKey='';
+
+  function resize(w:number,h:number,ratio:number) {
+    width=w;height=h;
+    const res=Math.min(ratio,compact?1:1.15);
+    for(const [surface,ctx] of [[canvas,g],[weatherLayer,effect]] as const) {
+      surface.width=Math.round(w*res);
+      surface.height=Math.round(h*res);
+      ctx!.setTransform(res,0,0,res,0,0);
+    }
+    paletteKey='';
   }
 
-  function draw(camera: PerspectiveCamera,time: number,approach: number) {
-    const ctx = g!;
-    if (sky) {
-      ctx.fillStyle=sky;
-      ctx.fillRect(0,0,width,height);
-    }
-    p.set(camera.position.x,0,camera.position.z-390).project(camera);
-    const horizon = height*clamp(.595-p.y*.5,.52,.82);
-    if (plate.naturalWidth) {
-      const aspect=plate.naturalWidth/plate.naturalHeight;
-      const dh=Math.max(height*1.15,width*1.08/aspect);
-      const dw=dh*aspect;
-      const left=(width-dw)*(.62+.105*approach);
-      const top=horizon-.806*dh;
-      ctx.drawImage(plate,left,top,dw,dh);
+  function setWeather(value:Conditions) { wanted=value; }
 
-      const fadeAt=Math.min(height,top+dh);
-      if(fadeAt<height) {
-        const gradient = ctx.createLinearGradient(0,fadeAt-75,0,fadeAt+8);
-        gradient.addColorStop(0,'#191c2300');
-        gradient.addColorStop(1,'#191c23');
-        ctx.fillStyle=gradient;
-        ctx.fillRect(0,fadeAt-75,width,height-fadeAt+75);
+  function draw(camera:PerspectiveCamera,time:number,approach:number,now:number,moving:boolean) {
+    const delta=last ? clamp((now-last)*.001,0,.13) : 1/30;
+    last=now;
+    const transition=moving?1-Math.exp(-delta*1.85):1;
+    for(const key of keys) {
+      const difference=wanted[key]-current[key];
+      current[key]+=difference*transition;
+    }
+    const weather=current;
+    const stress=clamp(weather.clouds*.68+weather.rain*.26);
+    const daylight=ease(clamp((weather.sun+10)/31));
+    const dark=1-ease(clamp((weather.sun+14)/13));
+    const golden=(1-ease(clamp(Math.abs(weather.sun-2)/20)))*(1-dark)*(1-stress*.78);
+    const heat=clamp((weather.temperature-18)/16);
+    const haze=clamp((weather.humidity-.46)*.74+weather.rain*.32+heat*.07);
+    const paletteTop=blend(blend([12,22,42],[66+heat*12,114,153],daylight),[75,93,104],stress*daylight);
+    const paletteLow=blend(blend([53,66,82],[178,196,195],daylight),[169,157,146],golden*.43);
+    const horizonColor=blend(blend(blend([46,65,81],[211,213,182],daylight),[239,152,86],golden*.81),[127,149,151],stress*.65);
+    far.set(camera.position.x,0,camera.position.z-390).project(camera);
+    const horizon=height*clamp(.5-far.y*.5,.51,.85);
+    const skyKey=[Math.round(horizon/3),...paletteTop.map(Math.round),...horizonColor.map(Math.round)].join();
+    if(skyKey!==paletteKey || !cachedSky) {
+      cachedSky=g!.createLinearGradient(0,0,0,horizon+height*.13);
+      cachedSky.addColorStop(0,color(paletteTop));
+      cachedSky.addColorStop(.63,color(paletteLow));
+      cachedSky.addColorStop(.93,color(horizonColor));
+      cachedSky.addColorStop(1,color(blend(horizonColor,[88,106,99],.31)));
+      paletteKey=skyKey;
+    }
+    const ctx=g!;
+    ctx.fillStyle=cachedSky;ctx.fillRect(0,0,width,height);
+    if(dark>.03) for(const [x,y,r,a] of stars) {
+      ctx.fillStyle=color([220,237,255],dark*(.26+a*.56)*(1-stress));
+      ctx.beginPath();
+      ctx.arc(wrap(x-approach*.024)*width,y*horizon*.86,r,0,Math.PI*2);ctx.fill();
+    }
+
+    const sunX=width*(.52+Math.sin((weather.bearing-115)*Math.PI/180)*.43)-approach*width*.06;
+    const sunY=horizon-Math.min(height*.82,weather.sun*height/83);
+    if(!dark || weather.sun>-16) {
+      const glow=Math.max(width,height)*(.29+golden*.19);
+      const gradient=ctx.createRadialGradient(sunX,sunY,0,sunX,sunY,glow);
+      const strength=(.14+golden*.36)*(1-stress*.87);
+      gradient.addColorStop(0,color([255,219-golden*53,149-golden*53],strength));
+      gradient.addColorStop(.47,color([255,202,146],strength*.36));
+      gradient.addColorStop(1,'rgba(255,202,146,0)');
+      ctx.fillStyle=gradient;ctx.fillRect(0,0,width,horizon+height*.07);
+      if(weather.sun>0 && sunY>0) {
+        ctx.fillStyle=color([255,242,201],(1-stress)*(.43+golden*.4));
+        ctx.beginPath();ctx.arc(sunX,sunY,Math.max(5,width*.0075),0,Math.PI*2);ctx.fill();
       }
     }
 
-    // Close grass is placed in the same world as the camera, so it drops
-    // below the frame as the viewpoint lifts toward the distant birds.
-    for (let layer=0;layer<2;layer++) {
-      ctx.beginPath();
-      for (const stem of grasses) {
-        const d=camera.position.z-stem.z;
-        if (d<1.5 || (layer===0)!==(d>14)) continue;
-        const lift=.05+.09*Math.cos(stem.x*.29+stem.z*.31);
-        p.set(stem.x,lift,stem.z).project(camera);
-        const x=width*(.5+p.x*.5), y=height*(.5-p.y*.5);
-        if (x< -30 || x>width+30 || y<horizon+7 || y>height+90) continue;
-        const sway = stem.lean+(Math.sin(time*1.32+stem.phase)+.26)*.065;
-        p.set(stem.x+Math.cos(stem.angle)*sway,lift+stem.height,stem.z+Math.sin(stem.angle)*sway).project(camera);
-        const tx=width*(.5+p.x*.5), ty=height*(.5-p.y*.5);
-        ctx.moveTo(x,y);
-        ctx.quadraticCurveTo(x+(tx-x)*.22,y+(ty-y)*.65,tx,ty);
-        if (stem.stalk) {
-          ctx.moveTo(tx-.36,ty+2);
-          ctx.lineTo(tx+1.5,ty-5);
+    if(moving) travelX+=delta*weather.windX*(.0028+weather.breeze*.010);
+    for(let i=0;i<3;i++) {
+      const band=clouds[i];
+      const span=Math.max(width*(i===0?.82:1.23),height*(i===0?.90:1.15));
+      const shapeH=horizon*(.24+i*.058+(i===2?.105:0));
+      const lateral=wrap(travelX*(i+1)*.87-i*.43-approach*(.025+i*.032)-camera.position.x*.0025);
+      const left=(lateral-1)*span;
+      const y=horizon*(.08+i*.175)-approach*height*(.13+i*.02);
+      ctx.globalAlpha=clamp((i===2?stress**1.35:.38+weather.clouds*.48)*(1-dark*.67));
+      for(let x=left;x<width;x+=span) ctx.drawImage(band,x,y,span*1.065,shapeH);
+    }
+    ctx.globalAlpha=1;
+
+    terrain(ctx,camera,width,height,time,weather,daylight,golden,haze);
+    const mist=ctx.createLinearGradient(0,horizon-height*.12,0,horizon+height*.25);
+    const veil=[...horizonColor] as Color;
+    mist.addColorStop(0,color(veil,0));
+    mist.addColorStop(.31,color(veil,.07+haze*.23));
+    mist.addColorStop(.58,color(veil,.04+haze*.12));
+    mist.addColorStop(1,color(veil,0));
+    ctx.fillStyle=mist;ctx.fillRect(0,horizon-height*.12,width,height*.37);
+
+    const fore=effect!;
+    fore.clearRect(0,0,width,height);
+    const wet=weather.rain+weather.snow;
+    if (wet<.025) return;
+    for(let layer=0;layer<3;layer++) {
+      fore.beginPath();
+      const count=Math.round(particles.length*clamp(wet)*(.95-layer*.12));
+      for(let i=layer;i<count;i+=3) {
+        const [startX,startY,speed,seed]=particles[i];
+        const falling=weather.snow>weather.rain;
+        const rate=falling ? .10+speed*.30 : .65+speed*.85;
+        const drift=weather.windX*(.13+weather.breeze*.46);
+        const x=wrap(startX+time*drift*speed+Math.sin(time*.6+seed*7)*.015+approach*.18)*width;
+        const y=wrap(startY+time*rate)*height;
+        if(falling) {
+          const radius=(layer+.8)*speed*1.53;
+          fore.moveTo(x+radius,y);
+          fore.arc(x,y,radius,0,Math.PI*2);
+        } else {
+          const length=(.013+speed*layer*.012)*height;
+          fore.moveTo(x,y);
+          fore.lineTo(x+length*drift*1.55,y+length);
         }
       }
-      ctx.strokeStyle=layer===0 ? '#2820287d' : '#19181bd1';
-      ctx.lineWidth=layer===0 ? .8 : 1.44;
-      ctx.stroke();
+      fore.strokeStyle=color([196,216,224],(.16+layer*.075)*clamp(wet*1.4));
+      fore.fillStyle=fore.strokeStyle;
+      fore.lineWidth=.60+layer*.52;
+      if(weather.snow>weather.rain) fore.fill();
+      else fore.stroke();
     }
-    if (land) {
-      ctx.fillStyle=land;
-      ctx.fillRect(0,height*.45,width,height*.55);
+    if(weather.rain>.25) {
+      const fine=fore.createLinearGradient(0,height*.44,0,height);
+      fine.addColorStop(0,color([162,186,190],0));
+      fine.addColorStop(.77,color([162,186,190],weather.rain*.13));
+      fine.addColorStop(1,color([162,186,190],0));
+      fore.fillStyle=fine;fore.fillRect(0,height*.44,width,height*.56);
     }
   }
 
-  return { resize,draw };
+  return {resize,draw,setWeather,get weather(){return current;}};
 }

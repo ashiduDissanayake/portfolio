@@ -1,4 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
+import WeatherControls from './murmuration/WeatherControls';
+import { sceneConditions, type Conditions } from './murmuration/conditions';
 import type { mountMurmuration } from './murmuration/show';
 import './murmuration-hero.css';
 
@@ -8,6 +10,12 @@ export default function MurmurationHero({ moving }: { moving: boolean }) {
   const scene = useRef<ReturnType<typeof mountMurmuration>>(undefined);
   const motion = useRef(moving);
   const greetingRequested = useRef(false);
+  const conditions = useRef<Conditions>(undefined);
+  const entering = useRef(!location.hash || location.hash==='#top');
+  const updateConditions = useCallback((weather:Conditions) => {
+    conditions.current=weather;
+    scene.current?.setWeather(weather);
+  },[]);
 
   useEffect(() => {
     motion.current = moving;
@@ -27,7 +35,8 @@ export default function MurmurationHero({ moving }: { moving: boolean }) {
       observer.disconnect();
       void import('./murmuration/show').then(({ mountMurmuration }) => {
         if (abandoned) return;
-        scene.current = mountMurmuration(hero,host,motion.current);
+        scene.current = mountMurmuration(hero,host,motion.current,conditions.current??sceneConditions(new Date(),'local'),entering.current&&scrollY<32);
+        entering.current=false;
         if (greetingRequested.current) scene.current?.greet();
       }).catch(() => { /* The title and portfolio links are always present. */ });
     });
@@ -44,20 +53,22 @@ export default function MurmurationHero({ moving }: { moving: boolean }) {
     <div className="murmuration-stage">
       <div className="murmuration-field" ref={canvasHost} aria-hidden="true"/>
       <div className="murmuration-vignette" aria-hidden="true"/>
+      <button type="button" className="entrance-skip" onClick={()=>scene.current?.skipEntrance()}>Skip opening</button>
       <div className="murmuration-credit">
         <div className="murmuration-identity">
           <h1>Ashidu Dissanayake</h1>
           <a href="#work" className="murmuration-work">Selected work</a>
         </div>
-        {moving && <div className="murmuration-controls">
-          <button type="button" className="murmuration-greet" onClick={() => {
-            if (scene.current) scene.current.greet();
-            else greetingRequested.current = true;
-          }}>
-            Say hello
-          </button>
-          <p className="murmuration-cue"><span aria-hidden="true"/>Scroll to follow</p>
-        </div>}
+        <div className="murmuration-controls">
+          <WeatherControls onConditions={updateConditions}/>
+          {moving && <>
+            <button type="button" className="murmuration-greet" onClick={() => {
+              if (scene.current) scene.current.greet();
+              else greetingRequested.current = true;
+            }}>Say hello</button>
+            <p className="murmuration-cue"><span aria-hidden="true"/>Scroll to follow</p>
+          </>}
+        </div>
       </div>
     </div>
   </section>;
