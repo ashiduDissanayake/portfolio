@@ -93,7 +93,7 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid curre
 .empty{padding:22px 0;border-top:1px solid var(--line)}
 
 .research{color:var(--cream);background:#22271d;position:relative;overflow:clip;min-height:630px;display:flex;align-items:center;padding-block:clamp(80px,14vh,157px)}
-.research-image{position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,#20251ee3 0%,#21261cc9 60%,#181d17d7),url('/media/river-dusk.webp') center 68%/cover}
+.research-image{position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,#20251ee3 0%,#21261cc9 60%,#181d17d7)}
 .research-layout{display:grid;align-items:end;grid-template-columns:minmax(0,1fr) minmax(260px,.72fr);gap:clamp(40px,7.5vw,129px)}
 .research-title .micro{color:var(--acid);margin-bottom:22px}
 .research-title h2{font-size:clamp(98px,10.5vw,162px)}

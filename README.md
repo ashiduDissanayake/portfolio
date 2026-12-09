@@ -23,7 +23,7 @@ Vite serves the frontend and forwards `/api` requests to the same Hono routes us
 ## Content and artwork
 
 - `src/catalogue.ts` contains project summaries and track labels. `server/cases.ts` contains the shareable decisions and evidence links.
-- The highlands, river and white-eye images are generated illustrations. The project schematics and flock geometry are original concept art. The typefaces are served locally with licenses in `public/fonts/`.
+- The project schematics, canopy, landscape, and flock are built from graphics in code. The photograph of a Sri Lanka white-eye is by [Steve Garvie, CC BY-SA 2.0](https://commons.wikimedia.org/wiki/File:Flickr_-_Rainbirder_-_Ceylon_White-eye_(Zosterops_ceylonensis).jpg). The typefaces are served locally with licenses in `public/fonts/`.
 - [Design brief](DESIGN_GUIDE.md) · [Coding agent handoff](CLAUDE.md)
 
 ## Recognition and 3D companion
@@ -32,10 +32,12 @@ The archive in `src/recognition.ts` includes event placements, academic distinct
 
 The site’s 3D companion is an original Blender model based on [Ashidu's public GitHub portrait](https://github.com/ashiduDissanayake). It appears when visitors reach selected work, walks alongside the page, reacts to the pointer, and links to the next section. Three.js renders the same rig using WebGL or a simplified Canvas software renderer. The Motion control and the browser’s reduced-motion preference suspend animation while keeping the character’s navigation available.
 
-To regenerate the runtime models and still pose, run `blender -b -t 3 -P scripts/model-companion.py` with Blender 4.3 or later. The generated media is committed so the site build does not require Blender.
+To regenerate the runtime models and still pose, run `blender -b -t 3 -P scripts/model-companion.py` with Blender 4.3 or later. The Blender-authored models and still pose are committed so the site build does not require Blender.
 
-## Murmuration opening
+## Landscape and murmuration
 
-The hero’s camera follows an arc from the ground toward the flock. Each bird moves independently inside a changing flow field, aligning with nearby birds and banking during a disturbance. Three.js draws the flock as an instanced mesh on WebGL. The Canvas renderer projects the same world positions for browsers without WebGL.
+The opening dolly passes through two moving banks of branches and leaves. Behind them, projected terrain, trees, grass, several cloud layers, sunlight, stars, and precipitation are drawn each frame. The flock moves independently through the same perspective view. Three.js draws the birds as an instanced mesh on WebGL2. The Canvas fallback projects the same positions.
 
-The scene uses an original, generated sky plate for distant detail and projects a separate field of close grass through the same camera. Tap a bird to send a turn through the group. **Say hello** draws the flock into a greeting for a few seconds before it opens out again. **Selected work** opens the projects directly, and **Motion** pauses the flight.
+The browser clock lights the default scene. **Weather → Use my location** takes a one-time browser location reading, rounds it to one decimal place on the device, and sends that approximate point through `POST /api/weather` to [Open-Meteo](https://open-meteo.com/). The app keeps the rounded point in memory for this page visit and refreshes conditions every 15 minutes while the page is visible. Coordinates are absent from the response. Solar position drives the lighting, wind direction and gusts move trees, grass, clouds and birds, and temperature, humidity, cloud cover and precipitation change the palette and atmosphere.
+
+Dawn, Daylight, Rain, and Night are available in the same menu without a location request. **Motion** pauses the simulation and skips the entrance. **Say hello** forms a greeting with the same birds, and **Selected work** jumps directly to the portfolio.
