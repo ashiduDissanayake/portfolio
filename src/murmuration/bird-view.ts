@@ -8,7 +8,7 @@ import type { Flock } from './flock';
 export type BirdView = {
   kind: 'webgl' | 'canvas';
   resize: (width: number, height: number, ratio: number) => void;
-  paint: (camera: PerspectiveCamera, time: number) => void;
+  paint: (camera: PerspectiveCamera, time: number, sun: number) => void;
   dispose: () => void;
 };
 
@@ -39,10 +39,12 @@ void main() {
 `;
 
 const fragment = `
+uniform float dark;
 varying float sheen;
 varying float distanceToView;
 void main() {
   vec3 ink = mix(vec3(.115,.13,.18),vec3(.28,.24,.25),sheen);
+  ink = mix(ink,mix(vec3(.21,.28,.34),vec3(.53,.58,.60),sheen),dark);
   float focus = 1.0-smoothstep(71.,123.,distanceToView)*.48;
   gl_FragColor = vec4(ink,focus*smoothstep(1.4,4.0,distanceToView));
 }
@@ -80,7 +82,7 @@ export function webGLBirds(canvas: HTMLCanvasElement, flock: Flock, context: Web
   geometry.setAttribute('birdPose', pose);
   geometry.instanceCount = flock.total;
   const material = new ShaderMaterial({
-    uniforms: { time: {value:0} }, vertexShader: vertex, fragmentShader: fragment,
+    uniforms: { time: {value:0}, dark:{value:0} }, vertexShader: vertex, fragmentShader: fragment,
     side:DoubleSide, transparent:true, depthWrite:false,
   });
   const mesh = new Mesh(geometry,material);
@@ -90,9 +92,10 @@ export function webGLBirds(canvas: HTMLCanvasElement, flock: Flock, context: Web
   return {
     kind: 'webgl',
     resize(w,h,ratio) { renderer.setPixelRatio(ratio); renderer.setSize(w,h,false); },
-    paint(camera,time) {
+    paint(camera,time,sun) {
       position.needsUpdate = velocity.needsUpdate = pose.needsUpdate = true;
       material.uniforms.time.value = time;
+      material.uniforms.dark.value = Math.min(1,Math.max(0,-sun/15));
       renderer.render(scene,camera);
     },
     dispose() { geometry.dispose(); material.dispose(); renderer.dispose(); },
@@ -114,12 +117,12 @@ export function canvasBirds(canvas: HTMLCanvasElement, flock: Flock): BirdView {
       canvas.width=Math.round(w*ratio); canvas.height=Math.round(h*ratio);
       g.setTransform(ratio,0,0,ratio,0,0);
     },
-    paint(camera,time) {
+    paint(camera,time,sun) {
       g.clearRect(0,0,width,height);
       const focal = camera.projectionMatrix.elements[5]*height*.5;
       const {positions,velocity,poses,total} = flock;
       for (let group = 0; group < 3; group++) {
-        g.fillStyle = ['#302c37b8','#35313fd8','#232635eb'][group];
+        g.fillStyle = (sun<-9 ? ['#89979fa0','#657785cc','#435565e5'] : ['#302c37b8','#35313fd8','#232635eb'])[group];
         g.beginPath();
         for (let i = 0; i < total; i++) {
           if (i%3 !== group) continue;

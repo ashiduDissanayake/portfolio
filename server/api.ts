@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { etag } from 'hono/etag';
 import { cases } from './cases.ts';
+import { readCoordinate, readWeather } from './weather.ts';
 import { projects, tracks, type Track } from '../src/catalogue.ts';
 
 export const api = new Hono().basePath('/api');
@@ -22,5 +23,15 @@ api.get('/projects/:slug', c => {
   if (!item) return c.json({ error: 'Project not found' }, 404);
   c.header('Cache-Control', 'public, max-age=180');
   return c.json({ item, related: projects.filter(p => p.slug !== item.slug && p.track === item.track) });
+});
+api.post('/weather', async c => {
+  c.header('Cache-Control','no-store');
+  const coordinate = readCoordinate(await c.req.json().catch(() => null));
+  if (!coordinate) return c.json({error:'Invalid location'},400);
+  try {
+    return c.json(await readWeather(coordinate));
+  } catch {
+    return c.json({error:'Nearby weather is temporarily unavailable'},503);
+  }
 });
 api.notFound(c => c.json({ error: 'Endpoint not found' }, 404));

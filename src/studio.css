@@ -28,7 +28,7 @@
 .feature-shadow .plate {color:#dcd6ff}
 .feature-line {font-style:italic}
 .feature-line a {font-style:normal}
-.research-image {background:linear-gradient(90deg,#14231fec,#162a24c2 58%,#162a24bf),url('/media/river-dusk.webp') center 65%/cover}
+.research-image {background:linear-gradient(90deg,#14231f 0%,#172f26ef 49%,#162a248a 100%),url('/media/hydrapath-poster.webp') right center/auto 115% no-repeat}
 .research-title h2 em,.contact h2 em {color:var(--acid)}
 .about-recognition {margin-top:22px}
 .contact {background:#141d1d}

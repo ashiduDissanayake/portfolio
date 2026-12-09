@@ -169,7 +169,11 @@ function About() {
         <h2>Curiosity<br/><em>in the field.</em></h2>
         <p>A small bird shifting its feet on a branch makes me think about feedback. I’m interested in the same question in hardware and software: what can a system notice, and how should it respond?</p>
         <p>I study Computer Science and Engineering at the University of Moratuwa, with graduation expected in 2027.</p>
-        <figure className="observation"><img src="/media/white-eye.webp" width="960" height="1200" alt="Illustration of a Sri Lanka white-eye balancing on a forest branch" loading="lazy"/><figcaption>Sri Lanka white-eye · illustration</figcaption></figure>
+        <figure className="observation">
+          <img src="https://upload.wikimedia.org/wikipedia/commons/9/98/Flickr_-_Rainbirder_-_Ceylon_White-eye_%28Zosterops_ceylonensis%29.jpg"
+            width="795" height="533" alt="Sri Lanka white-eye perched on a branch in Hakgala Botanical Gardens" loading="lazy" referrerPolicy="no-referrer"/>
+          <figcaption>Sri Lanka white-eye · <a href="https://commons.wikimedia.org/wiki/File:Flickr_-_Rainbirder_-_Ceylon_White-eye_(Zosterops_ceylonensis).jpg">Steve Garvie</a> · <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a></figcaption>
+        </figure>
       </div>
       <div>
         <h3>Experience &amp; community</h3>

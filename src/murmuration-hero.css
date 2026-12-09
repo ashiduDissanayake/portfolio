@@ -25,7 +25,7 @@
   top:0;
   height:var(--scene-height);
   overflow:hidden;
-  background:#303442 url('/media/open-sky.webp') center 65%/cover no-repeat;
+
 }
 .murmuration-field,.murmuration-field canvas,.murmuration-vignette {position:absolute;inset:0}
 .murmuration-field {touch-action:pan-y}
@@ -84,9 +84,111 @@
 @media(max-width:720px) {
   .mast-home {margin-bottom:-90px}
   .hero {height:calc(var(--scene-height) + 74svh)}
-  .murmuration-stage {background-image:url('/media/open-sky-mobile.webp')}
   .murmuration-credit {gap:10px;bottom:34px}
   .murmuration-credit h1 {font-size:clamp(32px,9.1vw,58px)}
   .murmuration-controls {gap:1px;padding-bottom:5px}
   .murmuration-cue,.murmuration-greet {font-size:.76rem}
+}
+
+.murmuration-stage {
+  background:
+    radial-gradient(ellipse at 46% 62%,#2d503b 0,transparent 48%),
+    linear-gradient(160deg,#192a20,#182c20 55%,#0b1711);
+}
+.murmuration-field canvas[hidden] {display:none}
+.murmuration-vignette {
+  background:linear-gradient(0deg,#0b160fdf,transparent 40%),
+    radial-gradient(ellipse at 56% 51%,transparent 59%,#13231938 100%);
+}
+.murmuration-credit h1 {text-shadow:0 2px 32px #08140bdb}
+.hero[data-entrance] .murmuration-credit {
+  opacity:.03;
+  transition:opacity .38s ease-out;
+}
+.hero[data-entrance]:focus-within .murmuration-credit {opacity:1}
+.hero[data-entrance] .murmuration-controls {visibility:hidden}
+.entrance-skip {
+  display:none;
+  position:absolute;
+  z-index:2;
+  right:var(--margin);bottom:clamp(38px,6.8vh,90px);
+  min-height:44px;
+  padding:0 17px;
+  color:#fff7e8;
+  background:#14231cbb;
+  border:1px solid #c8d3b765;
+  border-radius:2px;
+  font-size:.84rem;
+}
+.hero[data-entrance] .entrance-skip {display:block}
+.entrance-skip:hover {background:#20382f}
+.weather-control {position:relative;min-width:0;pointer-events:auto}
+.weather-trigger {
+  appearance:none;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  min-height:41px;
+  margin-bottom:4px;
+  padding:0 12px;
+  color:#f6f3df;
+  background:#0d241ba3;
+  border:1px solid #d8e6c069;
+  border-radius:2px;
+  font:inherit;
+  font-size:.81rem;
+  font-weight:620;
+  white-space:nowrap;
+}
+.weather-trigger:hover,.weather-trigger[aria-expanded=true] {background:#20392deb}
+.weather-mark {
+  width:10px;height:10px;display:inline-block;border:1px solid #d8dc9a;border-radius:50%;
+  box-shadow:0 0 8px #d8dc9a69;
+}
+.weather-control[data-weather-mode=live] .weather-mark {background:#d8dc9a}
+.weather-panel {
+  position:absolute;
+  z-index:3;
+  right:0;
+  bottom:calc(100% + 12px);
+  width:min(318px,calc(100vw - 40px));
+  padding:17px;
+  background:#14231bf7;
+  border:1px solid #c4d2ae65;
+  color:#f4f1df;
+  box-shadow:0 18px 52px #03150ea0;
+  border-radius:2px;
+}
+.weather-heading {display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.weather-heading h2 {font:400 1.68rem/1 var(--display);letter-spacing:-.01em}
+.weather-heading>span {font:500 .84rem/1.25 DM,sans-serif;color:#d5dcbc;white-space:nowrap}
+.weather-panel p,.weather-panel dt,.weather-panel dd {font-size:.87rem;line-height:1.38}
+.weather-panel p {margin:9px 0;color:#dee2ca}
+.weather-panel .weather-note {font-size:.77rem;color:#cbd4b8;margin-bottom:0}
+.weather-note a {text-decoration:underline}
+.weather-readings {display:flex;justify-content:space-between;gap:8px;margin:12px 0}
+.weather-readings dt {color:#cfdbc1;font-size:.76rem}
+.weather-readings dd {font-weight:620;margin:1px 0 0;white-space:nowrap}
+.weather-panel button {min-height:40px;color:#eaf0d5}
+.weather-locate {
+  display:block;width:100%;text-align:center;padding:4px 8px;border:1px solid #8eab7f83;
+  background:#314c35;font:600 .86rem/1.15 DM,sans-serif;
+}
+.weather-locate:hover {background:#3c5c43}
+.weather-locate:disabled {opacity:.65;cursor:wait}
+.weather-modes {display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:8px}
+.weather-modes button,.weather-local {
+  border:1px solid transparent;background:#25392b;font:560 .77rem/1.15 DM,sans-serif;padding:0 4px;
+}
+.weather-modes button:hover,.weather-modes button[aria-pressed=true] {background:#465b3a;border-color:#a8ba8199}
+.weather-local {margin-top:5px;min-height:34px;padding:0 8px;background:none;text-decoration:underline}
+@media(max-width:720px) {
+  .hero {--scene-height:max(510px,100svh)}
+  .murmuration-credit h1 {font-size:clamp(30px,8.7vw,58px)}
+  .murmuration-controls {padding-bottom:0}
+  .weather-trigger {min-height:38px;padding:0 8px;gap:5px;font-size:.75rem}
+  .weather-panel {width:min(306px,calc(100vw - 2 * var(--margin) - 12px))}
+}
+@media(prefers-reduced-motion:reduce) {
+  .hero[data-entrance] .murmuration-credit {opacity:1;transition:none}
 }

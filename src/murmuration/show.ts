@@ -1,5 +1,7 @@
 import { CatmullRomCurve3, PerspectiveCamera, Vector3 } from 'three';
 import { drawAtmosphere } from './atmosphere';
+import { makeCanopy } from './canopy';
+import type { Conditions } from './conditions';
 import { canvasBirds, webGLBirds, type BirdView } from './bird-view';
 import { clamp, createFlock, ease, mix } from './flock';
 import { helloTargets } from './greeting';
@@ -9,17 +11,18 @@ function mark(canvas: HTMLCanvasElement) {
   return canvas;
 }
 
-export function mountMurmuration(section: HTMLElement, host: HTMLElement, initiallyMoving: boolean) {
+export function mountMurmuration(section: HTMLElement, host: HTMLElement, initiallyMoving: boolean, initialWeather: Conditions, enter: boolean) {
   const stage = host.parentElement!;
   const controller = new AbortController();
   const { signal } = controller;
   const small = matchMedia('(max-width: 720px)').matches;
   const ground = mark(document.createElement('canvas'));
-  const atmosphere = drawAtmosphere(ground,small,signal,() => {
-    dirty = true;
-    schedule();
-  });
-  if (!atmosphere) return;
+  const falling = mark(document.createElement('canvas'));
+  const branches = mark(document.createElement('canvas'));
+  const environment = drawAtmosphere(ground,falling,small,initialWeather);
+  const canopy = makeCanopy(branches,small);
+  if (!environment) return;
+  const atmosphere=environment;
   let surface = mark(document.createElement('canvas'));
   const gl = surface.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'low-power' });
   const flock = createFlock(gl ? (small ? 2400 : 5600) : (small ? 1340 : 2950));
@@ -31,7 +34,7 @@ export function mountMurmuration(section: HTMLElement, host: HTMLElement, initia
       birds = canvasBirds(surface, flock);
     }
   } else birds = canvasBirds(surface, flock);
-  host.replaceChildren(ground, surface);
+  host.replaceChildren(ground,surface,falling,branches);
 
   const camera = new PerspectiveCamera(40,1,.15,450);
   const arc = new CatmullRomCurve3([
@@ -48,6 +51,10 @@ export function mountMurmuration(section: HTMLElement, host: HTMLElement, initia
   let top = 0, visible = false, moving = initiallyMoving;
   let dirty = true, renderAt = 0, inputCount = 0;
   let greetingScroll = 0;
+  let opening = enter && initiallyMoving && canopy ? 0 : 1;
+  let enteredAt:number|undefined;
+  let ambientAt = 0;
+  if(opening<1) section.dataset.entrance='closing';
   let down: { x: number; y: number; id: number } | undefined;
 
   function schedule() {
@@ -72,6 +79,7 @@ export function mountMurmuration(section: HTMLElement, host: HTMLElement, initia
       camera.updateProjectionMatrix();
       atmosphere?.resize(width,height,pixelRatio);
       birds.resize(width,height,pixelRatio);
+      canopy?.resize(width,height,pixelRatio);
       if (visible && !document.hidden) {
         cancelAnimationFrame(frame);
         dirty = true;
@@ -85,6 +93,7 @@ export function mountMurmuration(section: HTMLElement, host: HTMLElement, initia
 
   function catchScroll() {
     const scroll = scrollY-top;
+    if (scroll>32 && opening<1) finishEntrance();
     visible = scroll < journey+height && scroll > -window.innerHeight;
     schedule();
   }
@@ -95,6 +104,7 @@ export function mountMurmuration(section: HTMLElement, host: HTMLElement, initia
     arc.getPoint(fly,camera.position);
     camera.position.x += viewPointer.x*.64;
     camera.position.y += viewPointer.y*.22;
+    camera.position.z += (1-opening)*4.2;
     if (mobile) camera.position.z += mix(17,6,fly);
     target.set(
       mix(mobile ? flock.center.x*.83 : -2.2,flock.center.x*.63,fly)+viewPointer.x*.85,
@@ -110,21 +120,32 @@ export function mountMurmuration(section: HTMLElement, host: HTMLElement, initia
     if (!visible || document.hidden || signal.aborted) return;
     const delta = last ? clamp((now-last)/1000, 0, .073) : 1/60;
     last = now;
+    if (opening<1) {
+      if(enteredAt===undefined) enteredAt=now;
+      opening=clamp((now-enteredAt)/2400);
+      if(opening===1) finishEntrance();
+      else if(opening>.13) section.dataset.entrance='opening';
+    }
     const next = moving ? clamp((scrollY-top)/journey) : 0;
     progress = moving && !dirty ? mix(progress,next,1-Math.exp(-delta*7)) : next;
     if (flock.greeting && Math.abs(progress-greetingScroll) > .16) flock.flight();
     if (moving) {
       acc += delta;
       while (acc >= 1/32) {
-        flock.step(1/32);
+        const {breeze,gusts,windX,windZ}=atmosphere.weather;
+        flock.step(1/32,windX*breeze,windZ*breeze,gusts);
         time += 1/32;
         acc -= 1/32;
       }
     }
     if (dirty || now >= renderAt) {
       setCamera(progress);
-      atmosphere?.draw(camera,time,progress);
-      birds.paint(camera,time);
+      if (dirty || now>=ambientAt) {
+        atmosphere.draw(camera,time,progress,now,moving);
+        ambientAt=now+(small?48:36);
+      }
+      birds.paint(camera,time,atmosphere.weather.sun);
+      if (!branches.hidden) canopy?.paint(opening,time,atmosphere.weather);
       host.dataset.renderer = birds.kind;
       const phase = progress < .16 ? 'distant' : progress < .64 ? 'ascending' : 'close';
       if (host.dataset.view !== phase) host.dataset.view = phase;
@@ -138,8 +159,16 @@ export function mountMurmuration(section: HTMLElement, host: HTMLElement, initia
     if (moving) schedule();
   }
 
+  function finishEntrance() {
+    opening=1;
+    branches.hidden=true;
+    delete section.dataset.entrance;
+    dirty=true;
+    schedule();
+  }
+
   function wake(x: number,y: number) {
-    if (!moving) return;
+    if (!moving || opening<1) return;
     let hit = -1;
     let min = Math.pow(Math.max(27,width*.033),2);
     const { positions, total } = flock;
@@ -174,6 +203,7 @@ export function mountMurmuration(section: HTMLElement, host: HTMLElement, initia
     viewPointer.y = .5-(event.clientY-rect.top)/height;
   }
 
+  branches.hidden=opening>=1;
   surface.addEventListener('webglcontextlost', event => {
     event.preventDefault();
     birds.dispose();
@@ -202,13 +232,21 @@ export function mountMurmuration(section: HTMLElement, host: HTMLElement, initia
       last=0;
       if (!enabled) {
         viewPointer.x=viewPointer.y=0;
+        finishEntrance();
         flock.flight();
       }
       dirty=true;
       schedule();
     },
+    setWeather(value:Conditions) {
+      atmosphere.setWeather(value);
+      dirty=true;
+      schedule();
+    },
+    skipEntrance: finishEntrance,
     greet() {
       if (!moving || flock.greeting) return;
+      if (opening<1) finishEntrance();
       greetingScroll=progress;
       flock.greet(helloTargets(camera,flock));
       schedule();
@@ -220,6 +258,7 @@ export function mountMurmuration(section: HTMLElement, host: HTMLElement, initia
       birds.dispose();
       host.replaceChildren();
       delete host.dataset.renderer;
+      delete section.dataset.entrance;
     },
   };
 }

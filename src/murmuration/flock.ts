@@ -66,7 +66,7 @@ export function createFlock(total: number) {
     poses[i*4+1] = random()*Math.PI*2;
   }
 
-  function step(dt: number) {
+  function step(dt:number,windX=0,windZ=0,gust=0) {
     clock += dt;
     weather();
     taps = taps.filter(tap => clock-tap.at < 2.9);
@@ -101,7 +101,7 @@ export function createFlock(total: number) {
       const along = (dx*cos+dz*sin)/width;
       const cross = (-dx*sin+dz*cos)/depth;
       const curl = Math.sin(along*2.9-clock*1.12+cross*.48);
-      const swell = 3.7*curl + 1.3*Math.sin(along*5.4+clock*.54);
+      const swell = (3.7+gust*.8)*curl + 1.3*Math.sin(along*5.4+clock*.54);
       const lift = (y-center.y-swell)/height;
       const spread = Math.hypot(along,cross,lift);
       // A soft boundary admits outliers and sets the density without assigning
@@ -110,9 +110,9 @@ export function createFlock(total: number) {
       const ux = 4.5*cross - restoring*along*width + 1.4*Math.cos(clock*.54+lift*2.18);
       const uz = -3.8*along - restoring*cross*depth + .84*Math.sin(clock*.93+lift*3.1);
       const uy = 1.8*Math.cos(along*2.8-clock*1.1) - lift*(.48+restoring*height) + 1.84*cross*curl;
-      let ax = 1.22*(driftX+ux*cos-uz*sin-vx);
+      let ax = 1.22*(driftX+windX*1.75+ux*cos-uz*sin-vx);
       let ay = 1.54*(driftY+uy-vy);
-      let az = 1.22*(driftZ+ux*sin+uz*cos-vz);
+      let az = 1.22*(driftZ+windZ*1.75+ux*sin+uz*cos-vz);
 
       let count = population[c], mx = motion[c*3], my = motion[c*3+1], mz = motion[c*3+2];
       let change = influence[c];
