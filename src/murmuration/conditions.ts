@@ -9,7 +9,8 @@ export type Weather = {
   gusts: number;
   direction: number;
   code: number;
-  timezone: string;
+  timezone?: string;
+  provider: 'open-meteo'|'met-norway';
   observed: number;
 };
 

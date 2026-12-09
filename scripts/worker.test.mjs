@@ -80,6 +80,24 @@ test('the weather route uses coarse coordinates and returns only current conditi
   assert.equal(weather.timezone,'Asia/Colombo');
   assert.ok(!Object.hasOwn(weather,'latitude'));
   assert.ok(!Object.hasOwn(weather,'longitude'));
+  globalThis.fetch.mock.mockImplementation(async (url,init)=>{
+    const upstream=new URL(url);
+    if(upstream.hostname==='api.open-meteo.com') return new Response('',{status:503});
+    assert.equal(upstream.origin,'https://api.met.no');
+    assert.equal(upstream.searchParams.get('lat'),'6.9');
+    assert.equal(upstream.searchParams.get('lon'),'79.9');
+    assert.match(init.headers['User-Agent'],/AshiduDissanayakePortfolio/);
+    return Response.json({properties:{timeseries:[{
+      time:'2026-12-09T06:00:00Z',
+      data:{instant:{details:{
+        air_temperature:24.1,relative_humidity:83,cloud_area_fraction:72,wind_speed:5,wind_from_direction:250,
+      }},next_1_hours:{summary:{symbol_code:'lightrain_day'},details:{precipitation_amount:.4}}},
+    }]}});
+  });
+  const fallback=await (await get('/api/weather',payload(6.9271,79.8612))).json();
+  assert.equal(fallback.provider,'met-norway');
+  assert.equal(fallback.rain,.4);
+  assert.equal(fallback.wind,18);
   globalThis.fetch.mock.mockImplementation(async ()=>new Response('',{status:503}));
   assert.equal((await get('/api/weather',payload(6.9271,79.8612))).status,503);
 });

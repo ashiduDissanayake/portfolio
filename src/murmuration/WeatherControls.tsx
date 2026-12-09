@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { coarse, conditionName, previews, sceneConditions, type Conditions, type Coordinate, type Preview, type Weather } from './conditions';
+import { metNorway, openMeteo, weatherBeforeDeadline } from './providers';
 
 type Mode = 'local'|'live'|Preview;
 const formatTime = (now:Date,timezone?:string) => {
@@ -50,12 +51,22 @@ export default function WeatherControls({ onConditions }: { onConditions:(weathe
     const controller=new AbortController();
     request.current=controller;
     try {
-      const response=await fetch('/api/weather',{
-        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(point),
-        signal:controller.signal,
-      });
-      if(!response.ok) throw new Error('Weather unavailable');
-      const result=await response.json() as Weather;
+      let result:Weather;
+      try {
+        result=await weatherBeforeDeadline(async signal=>{
+          const response=await fetch('/api/weather',{
+            method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(point),signal,
+          });
+          if(!response.ok) throw new Error('Site weather endpoint unavailable');
+          return response.json() as Promise<Weather>;
+        },8000,controller.signal);
+      } catch (error) {
+        if(controller.signal.aborted) throw error;
+        result=await Promise.any([
+          weatherBeforeDeadline(signal=>openMeteo(point,signal),6100,controller.signal),
+          weatherBeforeDeadline(signal=>metNorway(point,signal),6100,controller.signal),
+        ]);
+      }
       if(id!==generation.current) return;
       location.current=point;
       setNow(new Date());setWeather(result);setMode('live');setNotice('');
@@ -123,8 +134,8 @@ export default function WeatherControls({ onConditions }: { onConditions:(weathe
       {mode!=='local'&&mode!=='live'&&<button type="button" className="weather-local" onClick={()=>choose('local')}>Return to local time</button>}
       {notice&&<p role="status">{notice}</p>}
       <p className="weather-note">{mode==='live'&&weather ? <>
-        Model data at {formatTime(new Date(weather.observed),weather.timezone)} · <a href="https://open-meteo.com/">Open-Meteo</a>
-      </> : 'Nearby weather uses an approximate location for this visit.'}</p>
+        Model data at {formatTime(new Date(weather.observed),weather.timezone)} · {weather.provider==='met-norway' ? <a href="https://www.met.no/en">MET Norway</a> : <a href="https://open-meteo.com/">Open-Meteo</a>}
+      </> : 'An approximate location is sent to a weather provider for this visit.'}</p>
     </div>}
   </div>;
 }
