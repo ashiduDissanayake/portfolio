@@ -20,11 +20,10 @@ html.entrance-locked {overflow:hidden;overscroll-behavior:none}
   animation:entrance-wash var(--rush-time) linear both;
 }
 @keyframes entrance-wash {
-  0%,41% {opacity:0}
-  60% {opacity:.06}
-  72% {opacity:.21}
-  84% {opacity:.51}
-  94% {opacity:.86}
+  0%,60% {opacity:0}
+  74% {opacity:.08}
+  84% {opacity:.24}
+  94% {opacity:.77}
   100% {opacity:1}
 }
 .entrance-cover[data-phase=settling] {

@@ -82,6 +82,8 @@ test('the entrance rush passes the fixed viewpoint and restores the ambient flig
   const rush=flyby.commit();
   rush(0);
   assert.deepEqual(flock.positions,held);
+  rush(.69);
+  assert.ok(countBeyond(eye.z-10)-countBeyond(eye.z-3)>60);
   rush(1);
   assert.ok(countBeyond(eye.z)>leadCount*2);
   assert.deepEqual(eye,{x:-4.8,y:1.52,z:59});

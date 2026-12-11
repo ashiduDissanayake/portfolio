@@ -4,7 +4,7 @@ import type { EntrancePlan } from './entrance-plan';
 type Point={x:number;y:number;z:number};
 type PassingBird={
   at:number;pose:number;origin:Point;heading:Point;bank:number;
-  lead:boolean;delay:number;side:number;near:Point;exit:Point;bend:number;lift:number;
+  lead:boolean;delay:number;side:number;near:Point;pass:Point;exit:Point;bend:number;lift:number;
 };
 
 export function createApproach(flock:Flock, eye:Point, plan:EntrancePlan) {
@@ -28,6 +28,8 @@ export function createApproach(flock:Flock, eye:Point, plan:EntrancePlan) {
       at,pose,origin:position(at),heading:{x:velocity[at],y:velocity[at+1],z:velocity[at+2]},bank:poses[pose+2],
       lead,side,delay:lead?seed*.13:.07+seed*.25,
       near:{x:eye.x+nearX,y:eye.y+.56+height*1.04,z:eye.z-(5.4+seed*7.8)},
+      pass:{x:eye.x+side*(.48+seed*1.95)+plan.offset*.4,
+        y:eye.y+(route==='canopy'?.92:.49)+height*.65,z:eye.z-(3.7+seed*4.3)},
       exit:{x:eye.x+side*(2.35+seed*5.4)+plan.offset+(route==='arc'?plan.direction*1.7:0),
         y:eye.y+height*1.3+(route==='canopy'?2.25:.6),z:eye.z+8.8+seed*26},
       bend:side*(.85+seed*3.4)+(route==='arc'?plan.direction*2.2:line*1.5),
@@ -59,8 +61,16 @@ export function createApproach(flock:Flock, eye:Point, plan:EntrancePlan) {
     const positionsAtCommit=group.map(bird=>position(bird.at));
     return (progress:number)=>{
       group.forEach((bird,i)=>{
-        const t=clamp((progress-bird.delay)/(.8-bird.delay*.48));
-        if(t>0) write(bird,positionsAtCommit[i],bird.exit,t*t*(2-t),bird.bend,bird.lift);
+        const t=clamp((progress-bird.delay)/(.81-bird.delay*.43));
+        const passAt=.69;
+        if(t<=0) return;
+        if(t<=passAt) {
+          const approach=t/passAt;
+          write(bird,positionsAtCommit[i],bird.pass,1-Math.pow(1-approach,1.65),bird.bend*.46,bird.lift*.63);
+        } else {
+          const flyPast=(t-passAt)/(1-passAt);
+          write(bird,bird.pass,bird.exit,flyPast*flyPast,bird.bend*.12,bird.lift*.18);
+        }
       });
     };
   }
