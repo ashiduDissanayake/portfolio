@@ -7,12 +7,54 @@ async function loadSource(entry) {
   return import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'));
 }
 
-const [waves,shore,ground,eye]=await Promise.all([
+const [waves,shore,ground,eye,flocking]=await Promise.all([
   loadSource('src/murmuration/wave-physics.ts'),
   loadSource('src/murmuration/shoreline.ts'),
   loadSource('src/murmuration/ground-surface.ts'),
   loadSource('src/murmuration/eye.ts'),
+  loadSource('src/murmuration/flock.ts'),
 ]);
+
+test('a disturbance reaches nearby starlings before the far edge and then settles',()=>{
+  const birds=flocking.createFlock(1340);
+  const x=birds.center.x-13,y=birds.center.y,z=birds.center.z;
+  assert.equal(birds.stir(x,y,z),true);
+  assert.equal(birds.stir(x,y,z),false);
+  function alerted() {
+    let near=0,far=0;
+    for(let i=0;i<birds.total;i++) {
+      if(birds.poses[i*4+3]<.32) continue;
+      const k=i*3,distance=Math.hypot(birds.positions[k]-x,(birds.positions[k+1]-y)*.66,birds.positions[k+2]-z);
+      if(distance<10) near++;
+      if(distance>14) far++;
+    }
+    return {near,far};
+  }
+  for(let n=0;n<6;n++) birds.step(1/32);
+  assert.ok(alerted().near>50);
+  assert.equal(alerted().far,0);
+  for(let n=6;n<22;n++) birds.step(1/32);
+  assert.ok(alerted().far>50);
+  for(let n=22;n<128;n++) birds.step(1/32);
+  assert.deepEqual(alerted(),{near:0,far:0});
+});
+
+test('a group skims above open water and climbs back into the flock',()=>{
+  const birds=flocking.createFlock(1340);
+  assert.equal(birds.flight,'murmuration');
+  for(let n=0;n<12*32;n++) birds.step(1/32);
+  assert.equal(birds.flight,'skimming');
+  let low=0;
+  for(let k=0;k<birds.positions.length;k+=3) {
+    const [x,y,z]=birds.positions.subarray(k,k+3);
+    assert.ok(y>shore.waterLevel);
+    if(y<5 && shore.shoreDistance(x,z)>0) low++;
+  }
+  assert.ok(low>90 && low<birds.total*.3);
+  for(let n=12*32;n<22*32;n++) birds.step(1/32);
+  assert.equal(birds.flight,'murmuration');
+  assert.ok(birds.positions.every((altitude,index)=>index%3!==1 || altitude>5));
+});
 
 test('the central interaction zone keeps a neutral view and the sides ease symmetrically',()=>{
   assert.deepEqual(eye.eyeTarget(.42,-1),{center:true,yaw:0,pitch:0});
