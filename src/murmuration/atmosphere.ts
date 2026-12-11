@@ -49,11 +49,11 @@ function cloudMap(seed:number,heavy:boolean) {
   return map;
 }
 
-export function drawAtmosphere(canvas:HTMLCanvasElement,weatherLayer:HTMLCanvasElement,compact:boolean,initial:Conditions) {
+export function drawAtmosphere(canvas:HTMLCanvasElement,weatherLayer:HTMLCanvasElement,compact:boolean,initial:Conditions,update:()=>void) {
   const g=canvas.getContext('2d',{alpha:false});
   const effect=weatherLayer.getContext('2d');
   if (!g || !effect) return null;
-  const terrain=makeTerrain(compact);
+  const terrain=makeTerrain(compact,update);
   const lake=makeLake(compact);
   const clouds=[cloudMap(2.7,false),cloudMap(5.7,false),cloudMap(17.1,true)];
   const random=randomSource(427817);
@@ -79,7 +79,7 @@ export function drawAtmosphere(canvas:HTMLCanvasElement,weatherLayer:HTMLCanvasE
 
   function setWeather(value:Conditions) { wanted=value; }
 
-  function draw(camera:PerspectiveCamera,time:number,approach:number,now:number,moving:boolean) {
+  function draw(camera:PerspectiveCamera,time:number,now:number,moving:boolean) {
     const delta=last ? clamp((now-last)*.001,0,.13) : 1/30;
     last=now;
     const transition=moving?1-Math.exp(-delta*1.85):1;
@@ -113,10 +113,10 @@ export function drawAtmosphere(canvas:HTMLCanvasElement,weatherLayer:HTMLCanvasE
     if(dark>.03) for(const [x,y,r,a] of stars) {
       ctx.fillStyle=color([220,237,255],dark*(.26+a*.56)*(1-stress));
       ctx.beginPath();
-      ctx.arc(wrap(x-approach*.024)*width,y*horizon*.86,r,0,Math.PI*2);ctx.fill();
+      ctx.arc(wrap(x)*width,y*horizon*.86,r,0,Math.PI*2);ctx.fill();
     }
 
-    const sunX=width*(.52+Math.sin((weather.bearing-115)*Math.PI/180)*.43)-approach*width*.06;
+    const sunX=width*(.52+Math.sin((weather.bearing-115)*Math.PI/180)*.43);
     const sunY=horizon-Math.min(height*.82,weather.sun*height/83);
     if(!dark || weather.sun>-16) {
       const glow=Math.max(width,height)*(.29+golden*.19);
@@ -137,9 +137,9 @@ export function drawAtmosphere(canvas:HTMLCanvasElement,weatherLayer:HTMLCanvasE
       const band=clouds[i];
       const span=Math.max(width*(i===0?.82:1.23),height*(i===0?.90:1.15));
       const shapeH=horizon*(.24+i*.058+(i===2?.105:0));
-      const lateral=wrap(travelX*(i+1)*.87-i*.43-approach*(.025+i*.032)-camera.position.x*.0025);
+      const lateral=wrap(travelX*(i+1)*.87-i*.43-camera.position.x*.0025);
       const left=(lateral-1)*span;
-      const y=horizon*(.08+i*.175)-approach*height*(.13+i*.02);
+      const y=horizon*(.08+i*.175);
       ctx.globalAlpha=clamp((i===2?stress**1.35:.38+weather.clouds*.48)*(1-dark*.67));
       for(let x=left;x<width;x+=span) ctx.drawImage(band,x,y,span*1.065,shapeH);
     }
@@ -168,7 +168,7 @@ export function drawAtmosphere(canvas:HTMLCanvasElement,weatherLayer:HTMLCanvasE
         const falling=weather.snow>weather.rain;
         const rate=falling ? .10+speed*.30 : .65+speed*.85;
         const drift=weather.windX*(.13+weather.breeze*.46);
-        const x=wrap(startX+time*drift*speed+Math.sin(time*.6+seed*7)*.015+approach*.18)*width;
+        const x=wrap(startX+time*drift*speed+Math.sin(time*.6+seed*7)*.015)*width;
         const y=wrap(startY+time*rate)*height;
         if(falling) {
           const radius=(layer+.8)*speed*1.53;

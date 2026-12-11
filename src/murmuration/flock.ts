@@ -27,7 +27,6 @@ export function createFlock(total: number) {
   const center = { x: 0, y: 0, z: 0 };
   let taps: Tap[] = [];
   let clock = 0, yaw = 0, cos = 1, sin = 0;
-  let greeting: { points: Float32Array; start: number } | undefined;
   let driftX = 0, driftY = 0, driftZ = 0;
   let width = 18, height = 6, depth = 8;
 
@@ -70,9 +69,6 @@ export function createFlock(total: number) {
     clock += dt;
     weather();
     taps = taps.filter(tap => clock-tap.at < 2.9);
-    const greetingAge = greeting ? clock-greeting.start : 0;
-    if (greetingAge >= 7.2) greeting = undefined;
-    const form = greeting ? ease(clamp(greetingAge/1.2))*ease(clamp((7.2-greetingAge)/1.8)) : 0;
     heads.fill(-1);
     population.fill(0);
     motion.fill(0);
@@ -152,13 +148,6 @@ export function createFlock(total: number) {
         ripple=Math.max(ripple,wave);
       }
       const pulse = signal[i] = Math.max(ripple,signal[i]*.90,change/count*.90);
-      if (greeting) {
-        const points = greeting.points;
-        const flutter = Math.sin(clock*2.1+poses[look+1]);
-        ax = mix(ax,(points[k]-x)*9.6-vx*5.5+flutter*.32,form);
-        ay = mix(ay,(points[k+1]-y)*9.6-vy*5.5+flutter*.40,form);
-        az = mix(az,(points[k+2]-z)*9.6-vz*5.5,form);
-      }
       poses[look+2] = clamp(.54*curl-ax*.063+pulse*.61,-.98,.98);
       poses[look+3] = pulse;
       velocity[k] = vx+dt*ax;
@@ -174,16 +163,7 @@ export function createFlock(total: number) {
     taps = [...taps.slice(-2), { x,y,z,at:clock }];
   }
 
-  return {
-    positions,velocity,poses,total,center,step,stir,
-    greet(points: Float32Array) { greeting = { points, start:clock }; },
-    flight() { greeting = undefined; },
-    get greeting() {
-      if (!greeting) return undefined;
-      const age = clock-greeting.start;
-      return age < 2.85 ? 'gathering' : age < 5.4 ? 'formed' : 'releasing';
-    },
-  };
+  return {positions,velocity,poses,total,center,step,stir};
 }
 
 export type Flock = ReturnType<typeof createFlock>;

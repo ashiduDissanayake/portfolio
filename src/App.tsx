@@ -3,6 +3,8 @@ import { projects, tracks, type Detail, type Project } from './catalogue';
 import RecognitionSection from './RecognitionSection';
 import Companion from './Companion';
 import MurmurationHero from './MurmurationHero';
+import WeatherControls from './murmuration/WeatherControls';
+import { sceneConditions, type Conditions } from './murmuration/conditions';
 
 const github = 'https://github.com/ashiduDissanayake';
 const linkedin = 'https://www.linkedin.com/in/ashidu-dissanayake-2b3609279/';
@@ -14,19 +16,10 @@ const projectLink = (slug: string) => '/work/' + slug;
 const Chevron = ({ diagonal = false }: { diagonal?: boolean }) =>
   <span className={diagonal ? "chevron diagonal" : "chevron"} aria-hidden="true"><i/></span>;
 
-function Header({ isCase, moving, onMotion }: { isCase: boolean; moving: boolean; onMotion: () => void }) {
-  const [sky, setSky] = useState(!isCase);
-  useEffect(() => {
-    if (isCase) return;
-    const hero = document.getElementById('top');
-    if (!hero) return;
-    const threshold = new IntersectionObserver(([entry]) => setSky(entry.isIntersecting), {
-      rootMargin: '-106px 0px 0px',
-    });
-    threshold.observe(hero);
-    return () => threshold.disconnect();
-  }, [isCase]);
-  return <header className={`mast${isCase ? '' : ' mast-home'}${sky && !isCase ? ' mast-sky' : ''}`}>
+function Header({ isCase, moving, onMotion, onWeather }: {
+  isCase:boolean;moving:boolean;onMotion:()=>void;onWeather:(conditions:Conditions)=>void;
+}) {
+  return <header className="mast">
     <a className="brand" href={isCase ? '/' : '#top'} aria-label="Ashidu Dissanayake, home">
       <span className="mark" aria-hidden="true"><i/><i/><i/></span><span>Ashidu<br/>Dissanayake</span>
     </a>
@@ -34,8 +27,11 @@ function Header({ isCase, moving, onMotion }: { isCase: boolean; moving: boolean
       {['Work', 'Recognition', 'Research', 'About', 'Contact'].map(section =>
         <a key={section} href={(isCase ? '/' : '') + '#' + section.toLowerCase()}>{section}</a>)}
     </nav>
-    <button className="motion" type="button" aria-pressed={!moving}
-      aria-label={moving ? 'Pause motion' : 'Resume motion'} onClick={onMotion}><i/>Motion</button>
+    <div className="mast-actions">
+      {!isCase&&<WeatherControls onConditions={onWeather}/>}
+      <button className="motion" type="button" aria-pressed={!moving}
+        aria-label={moving ? 'Pause motion' : 'Resume motion'} onClick={onMotion}><i/>Motion</button>
+    </div>
   </header>;
 }
 
@@ -257,6 +253,7 @@ export default function App() {
   const path = window.location.pathname;
   const slug = path.startsWith('/work/') ? path.split('/')[2] : '';
   const [moving, setMoving] = useState(() => !matchMedia(motionQuery).matches);
+  const [weather,setWeather]=useState(()=>sceneConditions(new Date(),'local'));
   useLayoutEffect(() => {
     const hash = location.hash.slice(1);
     if (!slug && hash) document.getElementById(hash)?.scrollIntoView({ behavior: 'instant' });
@@ -283,10 +280,11 @@ export default function App() {
   }, [moving]);
   return <>
     <a href="#main" className="skip">Skip to content</a>
-    <Header isCase={!!slug} moving={moving} onMotion={() => setMoving(x => !x)}/>
+    {!slug&&<MurmurationHero moving={moving} weather={weather}/>}
+    <Header isCase={!!slug} moving={moving} onMotion={()=>setMoving(x=>!x)} onWeather={setWeather}/>
     <Companion moving={moving} onCase={!!slug}/>
     {!slug && <canvas id="flight" aria-hidden="true"/>}
-    {slug ? <CasePage slug={slug}/> : <main id="main" tabIndex={-1}><MurmurationHero moving={moving}/><Work/><RecognitionSection/><Research/><About/></main>}
+    {slug ? <CasePage slug={slug}/> : <main id="main" tabIndex={-1}><h1 className="sr-only">Ashidu Dissanayake</h1><Work/><RecognitionSection/><Research/><About/></main>}
     <Contact isCase={!!slug}/>
   </>;
 }

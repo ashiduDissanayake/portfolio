@@ -1,6 +1,7 @@
 import type { PerspectiveCamera } from 'three';
 import type { Conditions } from './conditions';
 import { clamp, mix } from './flock';
+import { makeBankMaterials } from './bank-materials';
 import { bankGrain, depthFromShore, hash2, shoreDistance, smooth, waterLevel } from './shoreline';
 
 export const bankPath = (x:number,z:number) =>
@@ -26,13 +27,14 @@ function material(x:number,z:number) {
   const scrub=.52+.24*Math.sin(x*.105+z*.097)+.17*Math.cos(x*.201-z*.084)+.065*Math.sin(x*.38+z*.41);
   const deck=dry+(texture-.5)*.95;
   const sand=smooth(-.45,1.72,deck);
-  const turf=smooth(1.75,6.0,deck+scrub*.33)*(1-bankPath(x,z)*.83);
+  const patches=.46*Math.sin(x*.55+z*.76)+.32*Math.cos(z*.67-x*.77)+.22*Math.sin(z*1.15-x*.29);
+  const turf=Math.max(smooth(1.2,5.2,deck+scrub*.54),smooth(.15,.72,patches)*.71*sand)*(1-bankPath(x,z)*.83);
   const base=[
     mix(mix(51,128,sand),mix(63,88,scrub),turf),
     mix(mix(57,111,sand),mix(82,105,scrub),turf),
     mix(mix(47,82,sand),mix(47,62,scrub),turf),
   ];
-  return base.map(value=>value+(texture-.5)*14);
+  return [...base.map(value=>value+(texture-.5)*14),(1-sand)*.94,turf];
 }
 
 function axis(low:number,high:number,step:(value:number)=>number) {
@@ -55,10 +57,11 @@ function makeGravel() {
 
 // The world grid shares every edge. Each triangle writes a depth and
 // smoothly interpolates its vertex lighting and world-space material.
-export function makeGroundSurface(compact:boolean) {
+export function makeGroundSurface(compact:boolean,update:()=>void) {
+  const scanned=makeBankMaterials(update);
   const xs=axis(-373,373,x=>Math.abs(x+3)<18?.47:Math.abs(x+3)<75?1.54:Math.abs(x+3)<173?3.25:7.1);
   const zs=axis(-398,84,z=>z<-154?4.65:z<-39?2.38:z<35?1.26:.53);
-  const stride=9;
+  const stride=11,projection=11;
   const vertices=new Float32Array(xs.length*zs.length*stride);
   for(let iz=0;iz<zs.length;iz++) for(let ix=0;ix<xs.length;ix++) {
     const x=xs[ix],z=zs[iz],y=elevation(x,z);
@@ -67,12 +70,13 @@ export function makeGroundSurface(compact:boolean) {
     const normal=1/Math.hypot(dx,1,dz);
     vertices.set([x,y,z,...material(x,z),-dx*normal,normal,-dz*normal],(iz*xs.length+ix)*stride);
   }
-  const projected=new Float32Array(xs.length*zs.length*8);
+  const projected=new Float32Array(xs.length*zs.length*projection);
   const gravel=makeGravel();
   const surface=document.createElement('canvas'),ctx=surface.getContext('2d')!;
   let frame:ImageData|undefined;
   let depth=new Float32Array();
   let width=1,height=1,start=0,w=1,h=1;
+  let previous: number[]=[];
 
   function draw(output:CanvasRenderingContext2D,camera:PerspectiveCamera,screenWidth:number,screenHeight:number,
     weather:Conditions,daylight:number,golden:number,haze:number) {
@@ -87,8 +91,8 @@ export function makeGroundSurface(compact:boolean) {
       depth=new Float32Array(w*h);
     }
     const data=frame.data;
-    data.fill(0);depth.fill(0);
     const m=camera.matrixWorldInverse.elements;
+    const cameraX=camera.position.x,cameraY=camera.position.y,cameraZ=camera.position.z;
     const fx=w/width,fy=h/region,focal=camera.projectionMatrix.elements[5]*height*.5;
     const weatherLight=daylight*(1-weather.clouds*.33-weather.rain*.19);
     const wet=.10+weather.rain*.35;
@@ -97,18 +101,27 @@ export function makeGroundSurface(compact:boolean) {
     const sx=Math.sin(heading)*Math.cos(elevationAngle),sy=Math.sin(elevationAngle),sz=-Math.cos(heading)*Math.cos(elevationAngle);
     const fogR=39+92*daylight,fogG=51+103*daylight,fogB=55+105*daylight;
     const fogRate=(1+haze*.53)/252;
+    const key=[width,height,...m,Math.round(weatherLight*200),Math.round(wet*120),
+      Math.round(golden*100),Math.round(fogRate*15500),Math.round(sx*150),Math.round(sy*150),scanned.ready?1:0];
+    if(key.length===previous.length&&key.every((value,index)=>Math.abs(value-previous[index])<.000095)) {
+      output.drawImage(surface,0,start,width,region);
+      return;
+    }
+    previous=key;
+    output.canvas.dataset.groundMaterial=scanned.ready?'scanned':'procedural';
+    data.fill(0);depth.fill(0);
 
     // Cull entire rows from the camera's forward range before projecting.
     let first=0,last=zs.length-1;
     while(first<last&&zs[first]<camera.position.z-468) first++;
     while(last>first&&zs[last]>camera.position.z+6) last--;
     for(let i=first*xs.length;i<=(last+1)*xs.length-1;i++) {
-      const k=i*stride,j=i*8;
+      const k=i*stride,j=i*projection;
       const x=vertices[k],y=vertices[k+1],z=vertices[k+2];
       const d=-(m[2]*x+m[6]*y+m[10]*z+m[14]);
       if(d<.25) {projected[j+2]=0;continue;}
       const inverse=1/d;
-      const illumination=Math.max(0,vertices[k+6]*sx+vertices[k+7]*sy+vertices[k+8]*sz);
+      const illumination=Math.max(0,vertices[k+8]*sx+vertices[k+9]*sy+vertices[k+10]*sz);
       const light=(.37+weatherLight*(.55+illumination*.27))*(1-wet*.37);
       const fog=clamp((1-Math.exp(-d*fogRate))*.90);
       projected[j]=(width*.5+(m[0]*x+m[4]*y+m[8]*z+m[12])*focal*inverse)*fx;
@@ -119,10 +132,13 @@ export function makeGroundSurface(compact:boolean) {
       projected[j+5]=mix(vertices[k+5]*light,fogB,fog)*inverse;
       projected[j+6]=x*inverse;
       projected[j+7]=z*inverse;
+      projected[j+8]=vertices[k+6]*inverse;
+      projected[j+9]=vertices[k+7]*inverse;
+      projected[j+10]=light*inverse;
     }
 
     function triangle(a:number,b:number,c:number) {
-      const pa=a*8,pb=b*8,pc=c*8;
+      const pa=a*projection,pb=b*projection,pc=c*projection;
       const za=projected[pa+2],zb=projected[pb+2],zc=projected[pc+2];
       if(!za||!zb||!zc) return;
       const ax=projected[pa],ay=projected[pa+1],bx=projected[pb],by=projected[pb+1],cx=projected[pc],cy=projected[pc+1];
@@ -144,14 +160,33 @@ export function makeGroundSurface(compact:boolean) {
           const d=1/reciprocal;
           const tx=(u*projected[pa+6]+v*projected[pb+6]+q*projected[pc+6])*d;
           const tz=(u*projected[pa+7]+v*projected[pb+7]+q*projected[pc+7])*d;
-          const gx=tx*16,gz=tz*16,sx=Math.floor(gx),sz=Math.floor(gz),u0=gx-sx,v0=gz-sz;
-          const ix=sx&127,nx=(sx+1)&127,iz=(sz&127)*128,nz=((sz+1)&127)*128;
-          const sample=mix(mix(gravel[iz+ix],gravel[iz+nx],u0),mix(gravel[nz+ix],gravel[nz+nx],u0),v0);
-          const texture=sample*(.44+weatherLight*.62)/(1+d*.055);
           const offset=i*4;
-          data[offset]=(u*projected[pa+3]+v*projected[pb+3]+q*projected[pc+3])*d+texture;
-          data[offset+1]=(u*projected[pa+4]+v*projected[pb+4]+q*projected[pc+4])*d+texture*.84;
-          data[offset+2]=(u*projected[pa+5]+v*projected[pb+5]+q*projected[pc+5])*d+texture*.69;
+          const red=(u*projected[pa+3]+v*projected[pb+3]+q*projected[pc+3])*d;
+          const green=(u*projected[pa+4]+v*projected[pb+4]+q*projected[pc+4])*d;
+          const blue=(u*projected[pa+5]+v*projected[pb+5]+q*projected[pc+5])*d;
+          if(scanned.ready&&d<44) {
+            const damp=(u*projected[pa+8]+v*projected[pb+8]+q*projected[pc+8])*d;
+            const grass=(u*projected[pa+9]+v*projected[pb+9]+q*projected[pc+9])*d;
+            const direct=(u*projected[pa+10]+v*projected[pb+10]+q*projected[pc+10])*d;
+            const ex=cameraX-tx,ez=cameraZ-tz,ey=cameraY-.5;
+            const invView=1/Math.hypot(ex,ey,ez);
+            const hx=sx+ex*invView,hy=sy+ey*invView,hz=sz+ez*invView;
+            const half=1/(Math.hypot(hx,hy,hz)||1);
+            const footprint=Math.max(d/(focal*fx),d*d/(focal*fy*Math.max(.85,ey)));
+            const detail=scanned.sample(tx,tz,footprint,damp,grass,sx,sy,sz,hx*half,hy*half,hz*half,weather.rain);
+            const influence=1-smooth(13,44,d);
+            const shade=(.10+direct*.96+detail.relief*.37*weatherLight)*(1-weather.rain*.21);
+            const gloss=detail.sheen*weatherLight*(18+weather.rain*29);
+            data[offset]=mix(red,detail.red*shade+gloss+golden*15,influence*.83);
+            data[offset+1]=mix(green,detail.green*shade+gloss+golden*8,influence*.83);
+            data[offset+2]=mix(blue,detail.blue*shade+gloss*1.06,influence*.83);
+          } else {
+            const gx=tx*16,gz=tz*16,sx=Math.floor(gx),sz=Math.floor(gz),u0=gx-sx,v0=gz-sz;
+            const ix=sx&127,nx=(sx+1)&127,iz=(sz&127)*128,nz=((sz+1)&127)*128;
+            const sample=mix(mix(gravel[iz+ix],gravel[iz+nx],u0),mix(gravel[nz+ix],gravel[nz+nx],u0),v0);
+            const texture=sample*(.44+weatherLight*.62)/(1+d*.055);
+            data[offset]=red+texture;data[offset+1]=green+texture*.84;data[offset+2]=blue+texture*.69;
+          }
           data[offset+3]=255;
         }
       }
