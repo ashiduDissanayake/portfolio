@@ -21,7 +21,7 @@ function makeWaves() {
     });
 }
 
-export function hitLake(camera:PerspectiveCamera,w:number,h:number,screenX:number,screenY:number):Point|undefined {
+export function hitLake(camera:PerspectiveCamera,w:number,h:number,screenX:number,screenY:number):(Point & {depth:number})|undefined {
   const focal=camera.projectionMatrix.elements[5]*h*.5,m=camera.matrixWorld.elements;
   const u=(screenX-w*.5)/focal,v=(h*.5-screenY)/focal;
   const dy=m[1]*u+m[5]*v-m[9];
@@ -31,13 +31,13 @@ export function hitLake(camera:PerspectiveCamera,w:number,h:number,screenX:numbe
   const x=camera.position.x+(m[0]*u+m[4]*v-m[8])*t;
   const z=camera.position.z+(m[2]*u+m[6]*v-m[10])*t;
   if(shoreDistance(x,z)<.025) return;
-  return {x,z};
+  return {x,z,depth:t};
 }
 
 export function makeLake(compact:boolean) {
   const water=document.createElement('canvas'),render=water.getContext('2d')!;
   const source=document.createElement('canvas'),reflections=source.getContext('2d',{willReadFrequently:true})!;
-  source.width=248;source.height=156;
+  source.width=356;source.height=194;
   const waves=makeWaves(),random=randomSource(38011);
   let buffer:ImageData|undefined;
   let impacts:Impact[]=[];
@@ -64,7 +64,7 @@ export function makeLake(compact:boolean) {
   }
 
   function draw(ctx:CanvasRenderingContext2D,camera:PerspectiveCamera,w:number,h:number,time:number,
-    weather:Conditions,light:number,warm:number,horizon:number) {
+    weather:Conditions,light:number,warm:number,horizon:number,landDepth:(x:number,y:number)=>number) {
     const margin=h*.035;
     const start=Math.max(0,Math.floor(horizon-margin));
     const region=h-start;
@@ -99,7 +99,8 @@ export function makeLake(compact:boolean) {
 
     let current=0;
     for(let row=0;row<rows;row++) {
-      const v=(h*.5-start-(row+.5)*region/rows)/focal;
+      const screenY=start+(row+.5)*region/rows;
+      const v=(h*.5-screenY)/focal;
       const u0=(.5*w/cols-w*.5)/focal;
       const offsetX=m[0]*u0+m[4]*v-m[8],offsetY=m[1]*u0+m[5]*v-m[9],offsetZ=m[2]*u0+m[6]*v-m[10];
       for(let col=0;col<cols;col++) {
@@ -109,7 +110,7 @@ export function makeLake(compact:boolean) {
         const dx=offsetX+m[0]*u,dy=offsetY+m[1]*u,dz=offsetZ+m[2]*u;
         if(dy>=-.0001) continue;
         const distance=deltaY/dy;
-        if(distance<.85||distance>233) continue;
+        if(distance<.85||distance>233||landDepth((col+.5)*w/cols,screenY)+.055<distance) continue;
         const x=px+dx*distance,z=pz+dz*distance;
         const margin=shoreDistance(x,z);
         if(margin<-.063) continue;

@@ -97,7 +97,7 @@
 }
 .murmuration-field canvas[hidden] {display:none}
 .murmuration-vignette {
-  background:linear-gradient(0deg,#0b160fdf,transparent 40%),
+  background:linear-gradient(0deg,#0b160fbd,transparent 35%),
     radial-gradient(ellipse at 56% 51%,transparent 59%,#13231938 100%);
 }
 .murmuration-credit h1 {text-shadow:0 2px 32px #08140bdb}

@@ -145,8 +145,8 @@ export function drawAtmosphere(canvas:HTMLCanvasElement,weatherLayer:HTMLCanvasE
     }
     ctx.globalAlpha=1;
 
-    terrain(ctx,camera,width,height,time,weather,daylight,golden,haze,()=>{
-      lake.draw(ctx,camera,width,height,time,weather,daylight,golden,horizon);
+    terrain.render(ctx,camera,width,height,time,weather,daylight,golden,haze,()=>{
+      lake.draw(ctx,camera,width,height,time,weather,daylight,golden,horizon,terrain.depth);
     });
     const mist=ctx.createLinearGradient(0,horizon-height*.12,0,horizon+height*.25);
     const veil=[...horizonColor] as Color;
@@ -199,7 +199,7 @@ export function drawAtmosphere(canvas:HTMLCanvasElement,weatherLayer:HTMLCanvasE
     resize,draw,setWeather,
     touchWater(camera:PerspectiveCamera,x:number,y:number,time:number) {
       const point=hitLake(camera,width,height,x,y);
-      if(!point) return false;
+      if(!point||terrain.depth(x,y)+.055<point.depth) return false;
       lake.impact(point,time,1.42);
       return true;
     },
