@@ -2,54 +2,72 @@ import type { PerspectiveCamera } from 'three';
 import { clamp, mix, randomSource } from './flock';
 import type { Conditions } from './conditions';
 
-const ridge = (x: number,z: number) => Math.sin(x*.036+z*.021)*.62+Math.sin(x*.075-z*.013)*.22;
-export function elevation(x: number,z: number) {
-  const distance = clamp((-z-25)/157);
-  const valley = 1-Math.exp(-((x*.018)**2));
-  return (.27+.20*Math.sin(x*.46+z*.39)+.12*Math.cos(z*.77-x*.24))*Math.max(.28,1-distance) +
-    distance*(1.1+ridge(x,z)*3.8+valley*8.8) + distance**2*6.5*(.52+.48*Math.sin(z*.018+.55));
-}
-type Tile = { x:number; z:number; width:number; depth:number; heights:[number,number,number,number]; tint:number };
-type Stem = { x:number; y:number; z:number; h:number; width:number; sway:number; type:number; tint:number };
-type Tree = { x:number; y:number; z:number; size:number; broad:number; hue:number; seed:number };
-const groundStyles = Array.from({length:20},(_,i)=>i);
-const grassStyles = Array.from({length:8},(_,i)=>i);
+import { bankGrain, leftShore, rightShore, shoreDistance, waterLevel } from './shoreline';
+import { bankPath, elevation, makeGroundSurface } from './ground-surface';
+import { makeBankPlants } from './bank-plants';
+import { makeBankStones, type Rock } from './bank-rocks';
 
-export function makeTerrain(compact: boolean) {
-  const random = randomSource(789233);
-  const rows: Tile[][] = [];
-  for (let z=-385;z<62;) {
-    const depth=z<-150 ? 9 : z<-65 ? 5 : 2.0;
-    const row:Tile[]=[];
-    const span=z<-150 ? 390 : z<-65 ? 209 : 91;
-    const width=z<-150 ? 13 : z<-65 ? 8 : 3.3;
-    for(let x=-span;x<span;x+=width) {
-      const left=elevation(x,z),right=elevation(x+width,z);
-      const nearLeft=elevation(x,z+depth),nearRight=elevation(x+width,z+depth);
-      const slope=(right-left)/width+(nearLeft-left)/depth;
-      const patch=.50+.19*Math.sin(x*.12+z*.07)+.11*Math.sin(x*.23-z*.13);
-      const tint=Math.min(4,Math.floor(clamp(patch+(random()-.5)*.12-slope*.5)*5));
-      row.push({x,z,width,depth,heights:[left,right,nearRight,nearLeft],tint});
-    }
-    rows.push(row);
-    z+=depth;
+type Grit = {x:number;y:number;z:number;wide:number;tone:number};
+type Tree = {x:number;y:number;z:number;size:number;broad:number;hue:number;seed:number};
+
+export function makeTerrain(compact:boolean,update:()=>void) {
+  const random=randomSource(789233);
+  const surface=makeGroundSurface(compact,update);
+  const drawBankStone=makeBankStones(update);
+  const trees:Tree[]=[];
+  for(let i=0;i<(compact?790:1620);i++) {
+    const z=-16-random()**.72*305,edge=(random()-.5)*2;
+    const x=Math.sign(edge)*(Math.abs(edge)**.61*(89+Math.abs(z)*.45)+8);
+    if(shoreDistance(x,z)>-1.9) continue;
+    trees.push({x,y:elevation(x,z),z,size:.76+random()**.67*4.85,broad:.28+random()*.23,hue:random(),seed:random()});
   }
-  const trees: Tree[]=Array.from({length:compact ? 420 : 880},()=>{
-    const z=-21-random()**.63*300;
-    const edge=(random()-.5)*2;
-    const x=Math.sign(edge)*(Math.abs(edge)**.47*(83+Math.abs(z)*.42)+6);
-    return {x,y:elevation(x,z),z,size:.76+random()**.67*4.1,broad:.28+random()*.23,hue:random(),seed:random()};
-  }).sort((a,b)=>a.z-b.z);
-  const stems: Stem[]=Array.from({length:compact ? 2400 : 5850},(_,i)=>{
-    const z=i%3 ? 34+random()*25 : -51+random()*108;
-    const x=(random()-.5)*(i%3?49:124);
+  // Colonies on the opposite bank break up the beach and leave open glades.
+  for(let group=0;group<(compact?39:57);group++) {
+    const baseX=(random()-.5)*260,baseZ=-118-random()*72;
+    const radius=3.8+random()*15.0;
+    const count=9+Math.floor(random()*16);
+    for(let i=0;i<count;i++) {
+      const angle=random()*6.283,r=Math.sqrt(random())*radius;
+      const x=baseX+Math.cos(angle)*r,z=baseZ+Math.sin(angle)*r*.58;
+      const margin=shoreDistance(x,z);
+      if(margin>-.58) continue;
+      const size=margin> -2.3?.44+random()*.86:1.1+random()**1.35*3.7;
+      trees.push({x,y:elevation(x,z),z,size,broad:.27+random()*.26,hue:random(),seed:random()});
+    }
+  }
+  trees.sort((a,b)=>a.z-b.z);
 
-    const type=random();
-    return {x,y:elevation(x,z),z,h:.08+random()**3.1*1.07,width:.008+random()*.025,sway:random()*6.283,type,tint:random()};
-  }).sort((a,b)=>a.z-b.z);
+  const rocks:Rock[]=[];
+  for(let i=0;i<(compact?950:2200);i++) {
+    const z=i%3 ? 42+random()*38 : -43+random()*121;
+    const bank=random()<.51 ? leftShore(z) : rightShore(z);
+    const x=i%3?(random()-.5)*49:bank+(random()-.5)*12;
+    const margin=shoreDistance(x,z);
+    if(margin>.12 || (margin<-5 && random()<.68)) continue;
+    const radius=.02+random()**4.5*(margin>-3.5?.26:.48)*(z>53?.72:1);
+    rocks.push({x,y:Math.max(elevation(x,z),waterLevel-.018),z,w:radius,h:radius*(.2+random()*.61),a:random(),grain:random()});
+  }
+  for(const [x,z,w] of [[-7.12,55.09,.44],[-6.68,54.7,.28],[-8.51,54.45,.39],[-8.96,51.98,.47],
+    [-11.68,45.0,.48],[15.12,39.6,.66],[13.3,47.4,.35],[-3.4,73.0,.42],[1.2,75.5,.55],
+    [-6.03,55.85,.14],[-6.67,56.13,.24],[-7.12,55.71,.19],[-4.97,57.06,.063],[-5.14,57.42,.043]]) {
+    if(shoreDistance(x,z)<.11) rocks.push({x,y:elevation(x,z),z,w,h:w*.53,a:.21,grain:.52});
+  }
+  rocks.sort((a,b)=>a.z-b.z);
+  const solid=rocks.filter(rock=>rock.w>.12);
+  const plants=makeBankPlants(compact,(x,z)=>solid.some(rock=>
+    ((x-rock.x)/rock.w)**2+((z-rock.z)/(rock.w*.74))**2<1.06));
+
+  const grit:Grit[]=[];
+  for(let i=0;i<(compact?3100:7400);i++) {
+    const z=i%4?52+random()*27:17+random()*64;
+    const x=i%3?-5+(random()-.5)*19:(random()-.5)*65;
+    const margin=shoreDistance(x,z),grain=bankGrain(x,z);
+    if(margin>0||margin<-5&&grain<.59&&bankPath(x,z)<.2) continue;
+    grit.push({x,y:elevation(x,z)+.001,z,wide:.009+random()**3*.033,tone:Math.floor(random()*5)});
+  }
 
   function render(ctx: CanvasRenderingContext2D,camera:PerspectiveCamera,w:number,h:number,time:number,
-    weather:Conditions,daylight:number,warmth:number,haze:number) {
+    weather:Conditions,daylight:number,warmth:number,haze:number,water:()=>void) {
     const focal=camera.projectionMatrix.elements[5]*h*.5;
     const m=camera.matrixWorldInverse.elements;
     let px=0,py=0,depth=0;
@@ -59,59 +77,23 @@ export function makeTerrain(compact: boolean) {
       px=w*.5+(m[0]*x+m[4]*y+m[8]*z+m[12])*scale;
       py=h*.5-(m[1]*x+m[5]*y+m[9]*z+m[13])*scale;
     }
-    function vertex(x:number,y:number,z:number,start=false) {
-      project(x,y,z);
-      if(start) ctx.moveTo(px,py);
-      else ctx.lineTo(px,py);
-    }
-    const light=daylight*(1-weather.clouds*.38-weather.rain*.16);
-    const wet=weather.rain*.55+weather.humidity*.09;
-    const groundPalette=groundStyles.map(i=>{
-      const fog=Math.floor(i/5)/3;
-      const variation=i%5;
-      return 'rgb('+[
-        mix(21+32*light+variation*1.8+warmth*28,49+77*daylight,fog),
-        mix(30+42*light+variation*2.1-wet*5,62+79*daylight,fog),
-        mix(24+19*light+variation*1.25,66+85*daylight,fog),
-      ].map(Math.round).join(',')+')';
+    const light=daylight*(1-weather.clouds*.32-weather.rain*.20);
+    surface.draw(ctx,camera,w,h,weather,daylight,warmth,haze);
+    const treeColors=Array.from({length:40},(_,i)=>{
+      const fog=Math.floor(i/4)*.104,tone=i%4;
+      const shade=.40+light*(.60+tone*.044);
+      return 'rgb('+[Math.round(mix((50+tone*3)*shade+warmth*10,115*daylight+22,fog)),
+         Math.round(mix((69+tone*3)*shade+warmth*3,137*daylight+28,fog)),
+         Math.round(mix((49+tone*2)*shade,145*daylight+28,fog))].join(',')+')';
     });
-    const grasses=grassStyles.map(i=>'rgb('+[
-      24+light*(23+i*9)+warmth*29,36+light*(29+i*10),24+light*(10+i*4),
-    ].map(Math.round).join(',')+')');
-    project(0,0,camera.position.z-360);
-    ctx.fillStyle=groundPalette[7];
-    ctx.fillRect(0,py+2,w,h);
-
-    for (const row of rows) {
-      const z=row[0].z, distance=camera.position.z-z;
-      if (distance<4 || distance>463) continue;
-      const fogBand=Math.min(3,Math.floor(clamp(distance/360*(.92+haze*.47))*4));
-      for (const tile of row) {
-        const {x,width,depth:dz}=tile;
-        const [a,b,c,d]=tile.heights;
-        project(x+width*.5,(a+b+c+d)*.25,z+dz*.5);
-        if(px<-w*.22 || px>w*1.22 || depth<1.1 || py>h*1.42) continue;
-        ctx.fillStyle=ctx.strokeStyle=groundPalette[fogBand*5+tile.tint];
-        ctx.lineWidth=.52;
-        ctx.beginPath();
-        vertex(x,a,z,true);
-        vertex(x+width,b,z);
-        vertex(x+width,c,z+dz);
-        vertex(x,d,z+dz);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      }
-    }
-
     for (const tree of trees) {
       project(tree.x,tree.y-.08,tree.z);
       if(depth<10 || px<-40 || px>w+40 || py>h+140) continue;
       const x=px,y=py,d=depth;
       project(tree.x+Math.sin(time*.63+tree.seed*15)*weather.breeze*.1,tree.y+tree.size,tree.z);
       const lean=px-x, height=y-py, spread=height*tree.broad;
-      if(height<2) continue;
-      ctx.fillStyle=groundPalette[Math.min(3,Math.floor(d*(1+haze*.35)/86))*5+(tree.hue>.68?2:0)];
+      if(height<1.5 || surface.depth(x,y)+1.5<d) continue;
+      ctx.fillStyle=treeColors[Math.min(9,Math.floor(d*(1+haze*.35)/33))*4+Math.min(3,Math.floor(tree.hue*4))];
       ctx.beginPath();
       if(tree.seed>.47) {
         const trunk=Math.max(.3,spread*.09);
@@ -143,46 +125,37 @@ export function makeTerrain(compact: boolean) {
       ctx.fill();
     }
 
-    for (const stem of stems) {
-      const margin=camera.position.z-stem.z;
-      if(margin<.75||margin>(stem.h<.28?34:88)) continue;
-      project(stem.x,stem.y,stem.z);
-      if (depth<1.20 || px<-80 || px>w+80 || py>h+140 || py<h*.44) continue;
-      const x=px,y=py,d=depth, scale=focal/d;
-      const gust=Math.sin(time*(1.24+weather.gusts)+stem.z*.19+stem.x*.16)*(.11+weather.gusts*.45);
-      const bend=(.13+.52*weather.breeze+gust)*stem.h;
-      const lean=Math.sin(stem.sway)*stem.h*.31+weather.windX*bend;
-      project(stem.x+lean,stem.y+stem.h,stem.z+weather.windZ*bend);
-      const tx=px,ty=py,dx=tx-x,dy=ty-y;
-      const blade=Math.max(.28,stem.width*scale);
-      ctx.fillStyle=grasses[Math.floor(stem.tint*8)];
+    water();
+
+    const gritColors=['#201d1969','#78634b98','#b4a08497','#b7af9b7a','#6c744b8c'];
+    ctx.globalAlpha=.34+.56*light;
+    for(let tint=0;tint<gritColors.length;tint++) {
+      ctx.fillStyle=gritColors[tint];
       ctx.beginPath();
-      ctx.moveTo(x-blade,y);
-      ctx.quadraticCurveTo(x+dx*.22-blade,y+dy*.70,tx,ty);
-      ctx.quadraticCurveTo(x+dx*.29+blade,y+dy*.64,x+blade,y);
+      for(const p of grit) {
+        if(tint!==p.tone||camera.position.z-p.z<1) continue;
+        project(p.x,p.y,p.z);
+        if(depth<1.26||depth>22||px<0||px>w||py<0||py>h) continue;
+        const scale=p.wide*focal/depth;
+        if(scale<.55) continue;
+        const size=Math.min(7.4,scale);
+        ctx.moveTo(px-size,py);ctx.lineTo(px-.27*size,py-size*.31);
+        ctx.lineTo(px+size,py+size*.07);ctx.lineTo(px+size*.45,py+size*.21);ctx.closePath();
+      }
       ctx.fill();
-      if (stem.type>.88 && d<26 && stem.h>.29) {
-        const shade=grasses[Math.floor(stem.tint*8)];
-        ctx.fillStyle=shade;
-        for(let leaf=1;leaf<6;leaf++) {
-          const f=leaf/6,direction=leaf%2?1:-1;
-          const lx=x+dx*f*f,ly=y+dy*f;
-          const spread=Math.min(41,scale*stem.h*.29)*Math.sin(f*Math.PI)*direction;
-          ctx.beginPath();ctx.moveTo(lx,ly);
-          ctx.quadraticCurveTo(lx+spread*.58,ly+dy*.09,lx+spread,ly+dy*.16);
-          ctx.quadraticCurveTo(lx+spread*.26,ly+dy*.026,lx,ly);
-          ctx.fill();
-        }
-      }
-      if (stem.type>.79 && d<32 && stem.h>.21) {
-        ctx.fillStyle=grasses[7];
-        for(let seed=0;seed<3;seed++) {
-          ctx.beginPath();
-          ctx.ellipse(tx+(seed%2-.5)*blade*2,ty+seed*blade,blade*.58,blade*1.6,.31+(seed%2)*.67,0,Math.PI*2);
-          ctx.fill();
-        }
-      }
     }
+    ctx.globalAlpha=1;
+
+    for(const rock of rocks) {
+      if(camera.position.z-rock.z<.81) continue;
+      project(rock.x,rock.y,rock.z);
+      if(depth<1.26||depth>58||px<-45||px>w+45||py<-10||py>h+45||surface.depth(px,py)+.76<depth) continue;
+      const x=px,y=py,scale=focal/depth;
+      if(rock.w*scale<.61) continue;
+      const wet=1-clamp(Math.abs(shoreDistance(rock.x,rock.z))/1.7);
+      drawBankStone(ctx,camera,w,h,rock,x,y,scale,light,warmth,wet);
+    }
+    plants(ctx,camera,w,h,time,weather,daylight,warmth,haze);
   }
-  return render;
+  return {render,depth:surface.depth};
 }

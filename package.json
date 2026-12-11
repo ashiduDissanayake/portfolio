@@ -2,7 +2,7 @@
   "name": "ashidu-portfolio",
   "version": "1.0.0",
   "scripts": {
-    "test": "node --test scripts/worker.test.mjs",
+    "test": "node --test scripts/*.test.mjs",
     "dev": "vite --host 0.0.0.0",
     "build": "node scripts/build.mjs",
     "check": "tsc --noEmit"

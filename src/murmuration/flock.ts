@@ -1,3 +1,5 @@
+import { poseWings, starlingSpan } from './starling';
+
 export const clamp = (value: number, min = 0, max = 1) => Math.min(max, Math.max(min, value));
 export const mix = (a: number, b: number, u: number) => a + (b - a)*u;
 export const ease = (u: number) => u*u*(3-2*u);
@@ -6,11 +8,16 @@ export function randomSource(seed: number) {
   return () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
 }
 
-type Tap = { x: number; y: number; z: number; at: number };
+type Tap = { x: number; y: number; z: number; at: number; east: number; north: number };
 const cellSize = 3.6;
-const grid = { x: 34, y: 16, z: 28 };
+const grid = { x: 34, y: 16, z: 42 };
 const bins = grid.x*grid.y*grid.z;
-const neighbors = [-1, 1, -grid.x, grid.x, -grid.x*grid.y, grid.x*grid.y];
+const nearbyCells = [0];
+for (let z=-1; z<=1; z++) for (let y=-1; y<=1; y++) for (let x=-1; x<=1; x++) {
+  if (x || y || z) nearbyCells.push(x+grid.x*(y+grid.y*z));
+}
+const neighborCount=7;
+const refreshFrames=6;
 
 export function createFlock(total: number) {
   const random = randomSource(14061);
@@ -20,32 +27,37 @@ export function createFlock(total: number) {
   const cells = new Uint16Array(total);
   const heads = new Int32Array(bins);
   const next = new Int32Array(total);
-  const population = new Uint16Array(bins);
-  const motion = new Float32Array(bins*3);
+  const nearby = new Int32Array(total*neighborCount).fill(-1);
+  const nearestDistances = new Float64Array(neighborCount);
+  const nextVelocity = new Float32Array(3*total);
   const signal = new Float32Array(total);
-  const influence = new Float32Array(bins);
+  const alarms = new Float32Array(total);
+  const wings = new Float32Array(3*total);
+  const lowBirds = new Uint8Array(total);
+  const lowOffsets = new Float32Array(3*total);
   const center = { x: 0, y: 0, z: 0 };
-  let taps: Tap[] = [];
-  let clock = 0, yaw = 0, cos = 1, sin = 0;
-  let greeting: { points: Float32Array; start: number } | undefined;
+  let tap: Tap | undefined;
+  let clock = 0, yaw = 0, cos = 1, sin = 0, frame = 0;
   let driftX = 0, driftY = 0, driftZ = 0;
   let width = 18, height = 6, depth = 8;
+  const passDuration = 12.5;
+  let nextPass = 6, passStart = -Infinity, direction = -1;
 
   function weather() {
     const x = 6.9*Math.sin(clock*.285-.65) + 2.6*Math.sin(clock*.53+.6);
-    const y = 16.2 + 1.9*Math.sin(clock*.31+.62);
-    const z = -57 + 5.6*Math.sin(clock*.235+.4);
+    const y = 17.9 + 2.15*Math.sin(clock*.31+.62);
+    const z = -33.5 + 6.8*Math.sin(clock*.235+.4);
     driftX = 1.9665*Math.cos(clock*.285-.65)+1.378*Math.cos(clock*.53+.6);
-    driftY = .589*Math.cos(clock*.31+.62);
-    driftZ = 1.316*Math.cos(clock*.235+.4);
+    driftY = .6665*Math.cos(clock*.31+.62);
+    driftZ = 1.598*Math.cos(clock*.235+.4);
     center.x = x; center.y = y; center.z = z;
 
     // A slowly turning volume of air shapes the flock. Birds carry their own
     // positions and velocities through it, including after the camera stops.
     yaw = .82*Math.sin(clock*.22+.85) + .39*Math.sin(clock*.49);
     cos = Math.cos(yaw); sin = Math.sin(yaw);
-    width = 17.9 + 4.3*Math.sin(clock*.33+.24);
-    height = 6.7 + 1.4*Math.sin(clock*.42+1.8);
+    width = 19.7 + 4.1*Math.sin(clock*.33+.24);
+    height = 7.3 + 1.65*Math.sin(clock*.42+1.8);
     depth = 8.1 + 2.2*Math.sin(clock*.28+3.0);
   }
 
@@ -62,21 +74,39 @@ export function createFlock(total: number) {
     velocity[k] = 2.9*cos + random()*.8;
     velocity[k+1] = .3;
     velocity[k+2] = 2.9*sin;
-    poses[i*4] = .087+Math.pow(random(),1.55)*.234;
+    poses[i*4] = starlingSpan(random());
     poses[i*4+1] = random()*Math.PI*2;
+  }
+  for (let i=0; i<total; i++) {
+    const k=i*3,angle=random()*Math.PI*2;
+    const radius=Math.sqrt(random());
+    lowOffsets[k]=Math.cos(angle)*radius;
+    lowOffsets[k+1]=(random()-.5)*1.48;
+    lowOffsets[k+2]=Math.sin(angle)*radius;
   }
 
   function step(dt:number,windX=0,windZ=0,gust=0) {
     clock += dt;
     weather();
-    taps = taps.filter(tap => clock-tap.at < 2.9);
-    const greetingAge = greeting ? clock-greeting.start : 0;
-    if (greetingAge >= 7.2) greeting = undefined;
-    const form = greeting ? ease(clamp(greetingAge/1.2))*ease(clamp((7.2-greetingAge)/1.8)) : 0;
+    if (tap && clock-tap.at > 3.1) tap = undefined;
+    if (clock >= nextPass) {
+      passStart = nextPass;
+      nextPass += 43;
+      direction *= -1;
+      // Choose a contiguous group from whichever side leads into the dive.
+      for (let i = 0; i < total; i++) {
+        const k=i*3;
+        lowBirds[i] = Number((positions[k]-center.x)*direction < -.65 && i%3 === 0);
+      }
+    }
+    const passAge = clock-passStart;
+    const passing = passAge >= 0 && passAge < passDuration;
+    const release = passing ? ease(clamp(passAge/2.8))*ease(clamp((passDuration-passAge)/3.0)) : 0;
+    const descent = passing ? ease(clamp((passAge-.8)/4.2))*ease(clamp((11.7-passAge)/3.4)) : 0;
+    const passX = direction*mix(-14,15,clamp((passAge-1.7)/8.6));
+    const passY = mix(center.y,1.46,descent);
+    const passZ = mix(center.z,13.8,descent);
     heads.fill(-1);
-    population.fill(0);
-    motion.fill(0);
-    influence.fill(0);
     for (let i = 0; i < total; i++) {
       const k = 3*i;
       const gx = clamp(Math.floor(positions[k]/cellSize)+17, 1, grid.x-2);
@@ -86,15 +116,39 @@ export function createFlock(total: number) {
       cells[i] = c;
       next[i] = heads[c];
       heads[c] = i;
-      population[c]++;
-      motion[c*3] += velocity[k];
-      motion[c*3+1] += velocity[k+1];
-      motion[c*3+2] += velocity[k+2];
-      influence[c] += signal[i];
     }
 
+    // Approximate seven nearest neighbors in nearby grid cells. Stagger searches
+    // across frames and read a consistent snapshot for each simulation step.
+    for (let i=frame%refreshFrames; i<total; i+=refreshFrames) {
+      const k=i*3,base=i*neighborCount,c=cells[i];
+      nearestDistances.fill(Infinity);
+      nearby.fill(-1,base,base+neighborCount);
+      for (const offset of nearbyCells) {
+        let candidate=heads[c+offset];
+        for (let examined=0; candidate!==-1 && examined<(offset===0?15:6); examined++) {
+          if (candidate!==i) {
+            const j=candidate*3;
+            const dx=positions[k]-positions[j],dy=positions[k+1]-positions[j+1],dz=positions[k+2]-positions[j+2];
+            const distance=dx*dx+dy*dy+dz*dz;
+            let slot=neighborCount-1;
+            if (distance<nearestDistances[slot]) {
+              for (;slot>0 && distance<nearestDistances[slot-1];slot--) {
+                nearestDistances[slot]=nearestDistances[slot-1];
+                nearby[base+slot]=nearby[base+slot-1];
+              }
+              nearestDistances[slot]=distance;
+              nearby[base+slot]=candidate;
+            }
+          }
+          candidate=next[candidate];
+        }
+      }
+    }
+    frame++;
+
     for (let i = 0; i < total; i++) {
-      const k = i*3, look = i*4, c = cells[i];
+      const k = i*3, look = i*4;
       const x = positions[k], y = positions[k+1], z = positions[k+2];
       const vx = velocity[k], vy = velocity[k+1], vz = velocity[k+2];
       const dx = x-center.x, dz = z-center.z;
@@ -114,76 +168,88 @@ export function createFlock(total: number) {
       let ay = 1.54*(driftY+uy-vy);
       let az = 1.22*(driftZ+windZ*1.75+ux*sin+uz*cos-vz);
 
-      let count = population[c], mx = motion[c*3], my = motion[c*3+1], mz = motion[c*3+2];
-      let change = influence[c];
-      for (const offset of neighbors) {
-        const near = c+offset, v = near*3;
-        count += population[near];
-        mx += motion[v]; my += motion[v+1]; mz += motion[v+2];
-        change += influence[near];
-      }
-      ax += (mx/count-vx)*.64;
-      ay += (my/count-vy)*.64;
-      az += (mz/count-vz)*.64;
-
-      let other = heads[c], visited = 0;
-      while (other !== -1 && visited < 11) {
-        if (other !== i) {
-          const j = other*3;
-          const rx = x-positions[j], ry = y-positions[j+1], rz = z-positions[j+2];
-          const d = rx*rx+ry*ry+rz*rz;
-          if (d < .60 && d > .0001) {
-            const repel = (.60-d)*2.65;
-            ax += repel*rx; ay += repel*ry; az += repel*rz;
-          }
+      let count=0,mx=0,my=0,mz=0,change=0;
+      for (let n=i*neighborCount;n<(i+1)*neighborCount;n++) {
+        const other=nearby[n];
+        if (other===-1) break;
+        const j=other*3;
+        const dx=x-positions[j],dy=y-positions[j+1],dz=z-positions[j+2];
+        const distance=dx*dx+dy*dy+dz*dz;
+        if (distance>45) continue;
+        count++;
+        mx+=velocity[j];my+=velocity[j+1];mz+=velocity[j+2];
+        change+=signal[other];
+        if (distance<.81 && distance>.0001) {
+          const repel=(.81-distance)*3.1;
+          ax+=repel*dx;ay+=repel*dy;az+=repel*dz;
         }
-        other = next[other]; visited++;
+      }
+      if (count) {
+        ax+=(mx/count-vx)*.79;
+        ay+=(my/count-vy)*.79;
+        az+=(mz/count-vz)*.79;
+        change/=count;
       }
 
-      let ripple = 0;
-      for (const tap of taps) {
+      if (passing && lowBirds[i]) {
+        const phase=poses[look+1];
+        const along=lowOffsets[k],cross=lowOffsets[k+2];
+        const lead=7.9*along+.55*Math.sin(clock*1.25+phase*4.7);
+        const side=6.8*cross-.9*direction*along;
+        const foreground=i%17===0?descent:0;
+        const lift=poses[look]*2.8+lowOffsets[k+1]+Math.sin(clock*1.6+phase)*.28
+          +.77*along*along+.21*cross;
+        ax=mix(ax,((passX+lead-x)*2.1+direction*2.8-vx)*2.35,release);
+        ay=mix(ay,((passY+lift+foreground*.64-y)*2.65-vy)*2.55,release);
+        az=mix(az,((passZ+side+foreground*15.5-z)*1.92-vz)*2.4,release);
+      }
+
+      let front = 0;
+      if (tap) {
         const tx=x-tap.x, ty=y-tap.y, tz=z-tap.z;
-        const dist=Math.hypot(tx,ty,tz), age=clock-tap.at;
-        const wave=clamp(1-Math.abs(dist-(1.6+age*25))/6.2)*Math.exp(-age*.63);
-        const outward = wave*9.3/(dist+1.4);
-        ax += tx*outward;
-        ay += ty*outward+wave*6.0;
-        az += tz*outward;
-        ripple=Math.max(ripple,wave);
+        const forward=tx*tap.east+tz*tap.north;
+        const dist=Math.hypot(tx,ty*.66,tz)-forward*.42;
+        const age=clock-tap.at;
+        // The steep front rolls the wings. The wider wake has enough time
+        // to open a gap before ordinary cohesion folds the birds back in.
+        const lag=age-dist/22;
+        front=ease(clamp(1-Math.abs(lag-.05)/.17))*Math.exp(-age*.38);
+        const wake=ease(clamp(1-Math.abs(lag-.28)/.43))*Math.exp(-age*.32);
+        const outward=wake*(9.1+7.0*(i%7===0?1:0))/(Math.hypot(tx,ty,tz)+3.5);
+        ax+=tx*outward;
+        ay+=ty*outward+wake*(i%7===0?6.5:1.65);
+        az+=tz*outward;
       }
-      const pulse = signal[i] = Math.max(ripple,signal[i]*.90,change/count*.90);
-      if (greeting) {
-        const points = greeting.points;
-        const flutter = Math.sin(clock*2.1+poses[look+1]);
-        ax = mix(ax,(points[k]-x)*9.6-vx*5.5+flutter*.32,form);
-        ay = mix(ay,(points[k+1]-y)*9.6-vy*5.5+flutter*.40,form);
-        az = mix(az,(points[k+2]-z)*9.6-vz*5.5,form);
-      }
-      poses[look+2] = clamp(.54*curl-ax*.063+pulse*.61,-.98,.98);
-      poses[look+3] = pulse;
-      velocity[k] = vx+dt*ax;
-      velocity[k+1] = vy+dt*ay;
-      velocity[k+2] = vz+dt*az;
-      positions[k] = x+dt*velocity[k];
-      positions[k+1] = y+dt*velocity[k+1];
-      positions[k+2] = z+dt*velocity[k+2];
+      const pulse = alarms[i] = Math.max(front,signal[i]*.83,change*.74);
+      poses[look+2] = clamp(.58*curl-ax*.047+pulse*1.12,-1.26,1.26);
+      poses[look+3] = Math.max(front,pulse*.67);
+      nextVelocity[k]=vx+dt*ax;
+      nextVelocity[k+1]=vy+dt*ay;
+      nextVelocity[k+2]=vz+dt*az;
     }
+    signal.set(alarms);
+    velocity.set(nextVelocity);
+    for(let k=0;k<positions.length;k++) positions[k]+=dt*velocity[k];
+  }
+
+  function animate(time:number) {
+    for(let i=0;i<total;i++) poseWings(time,poses[i*4+1],wings,i*3);
   }
 
   function stir(x = center.x, y = center.y, z = center.z) {
-    taps = [...taps.slice(-2), { x,y,z,at:clock }];
+    if (tap && clock-tap.at < .68) return false;
+    const dx=center.x-x, dz=center.z-z;
+    const distance=Math.hypot(dx,dz);
+    tap={x,y,z,at:clock,east:distance>.2?dx/distance:1,north:distance>.2?dz/distance:0};
+    return true;
   }
 
-  return {
-    positions,velocity,poses,total,center,step,stir,
-    greet(points: Float32Array) { greeting = { points, start:clock }; },
-    flight() { greeting = undefined; },
-    get greeting() {
-      if (!greeting) return undefined;
-      const age = clock-greeting.start;
-      return age < 2.85 ? 'gathering' : age < 5.4 ? 'formed' : 'releasing';
-    },
-  };
+  return {positions,velocity,poses,wings,total,center,step,stir,animate,
+    get flight() {
+      const age=clock-passStart;
+      if (age>=4.5 && age<9.6) return 'skimming';
+      return age>=0 && age<passDuration ? 'low-pass' : 'murmuration';
+    }};
 }
 
 export type Flock = ReturnType<typeof createFlock>;
