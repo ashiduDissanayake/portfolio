@@ -5,6 +5,7 @@ import Companion from './Companion';
 import MurmurationHero from './MurmurationHero';
 import WeatherControls from './murmuration/WeatherControls';
 import { sceneConditions, type Conditions } from './murmuration/conditions';
+import { lakeStory } from './lake-story';
 
 const github = 'https://github.com/ashiduDissanayake';
 const linkedin = 'https://www.linkedin.com/in/ashidu-dissanayake-2b3609279/';
@@ -128,6 +129,18 @@ function Work() {
       </div>
       {chapters.map(chapter => <Featured key={chapter.slug} chapter={chapter}/>)}
       <Archive/>
+    </div>
+  </section>;
+}
+
+function LakeStory() {
+  return <section className="lake-story" aria-labelledby="lake-story-title">
+    <div className="wrap lake-story-layout">
+      <h2 id="lake-story-title">{lakeStory.title}</h2>
+      <div className="lake-story-copy">
+        {lakeStory.paragraphs.map(paragraph=><p key={paragraph}>{paragraph}</p>)}
+        <a className="text-link" href="#work">Explore the work</a>
+      </div>
     </div>
   </section>;
 }
@@ -284,7 +297,7 @@ export default function App() {
     <Header isCase={!!slug} moving={moving} onMotion={()=>setMoving(x=>!x)} onWeather={setWeather}/>
     <Companion moving={moving} onCase={!!slug}/>
     {!slug && <canvas id="flight" aria-hidden="true"/>}
-    {slug ? <CasePage slug={slug}/> : <main id="main" tabIndex={-1}><h1 className="sr-only">Ashidu Dissanayake</h1><Work/><RecognitionSection/><Research/><About/></main>}
+    {slug ? <CasePage slug={slug}/> : <main id="main" tabIndex={-1}><h1 className="sr-only">Ashidu Dissanayake</h1><LakeStory/><Work/><RecognitionSection/><Research/><About/></main>}
     <Contact isCase={!!slug}/>
   </>;
 }

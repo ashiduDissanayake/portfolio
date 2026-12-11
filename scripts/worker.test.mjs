@@ -9,6 +9,8 @@ test('server serves the homepage shell and bundled frontend assets', async () =>
   assert.equal(page.status, 200);
   const html = await page.text();
   assert.match(html, /<noscript>.*HydraPath/);
+  assert.match(html, /Why I start at the lake/);
+  assert.match(html, /The small birds in Vision Quest stayed with me/);
   assert.match(html, /<h2>Recognition<\/h2>/);
   assert.match(html, /Devthon 2\.0/);
   const js = html.match(/src="(\/assets\/[^"]+\.js)"/)?.[1];

@@ -19,6 +19,15 @@ html:has(.hero)::-webkit-scrollbar {display:none}
   border:1px solid #f7f0d9;color:#fff8e3;background:#18302ad9;
 }
 .scene-keyboard-action:not(:focus-visible) {clip-path:inset(50%);pointer-events:none}
+.lake-story {position:relative;z-index:3;background:#162322;color:#efeee5;padding-block:clamp(62px,8vw,120px)}
+.lake-story-layout {
+  display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);
+  gap:clamp(28px,7vw,112px);align-items:start;
+}
+.lake-story h2 {font:400 clamp(3.15rem,7.5vw,7.2rem)/.87 var(--display);letter-spacing:-.047em;max-width:8ch}
+.lake-story-copy {max-width:52ch;font-size:clamp(1rem,1.6vw,1.16rem);color:#e0e6dc}
+.lake-story-copy p+p {margin-top:1.12em}
+.lake-story-copy .text-link {margin-top:.90em;color:#dce88e}
 .mast-actions {display:flex;align-items:center;justify-self:end;gap:clamp(5px,1.2vw,16px)}
 .mast-actions .motion {white-space:nowrap}
 .weather-control {position:relative;min-width:0;pointer-events:auto}
@@ -83,6 +92,8 @@ html:has(.hero)::-webkit-scrollbar {display:none}
 .weather-local {margin-top:5px;min-height:34px;padding:0 8px;background:none;text-decoration:underline}
 
 @media(max-width:720px) {
+  .lake-story-layout {grid-template-columns:minmax(0,1fr);gap:24px}
+  .lake-story h2 {max-width:11ch}
   .weather-trigger {min-height:34px;padding:0 7px;gap:4px;font-size:.72rem}
   .weather-panel {right:-42px;width:min(306px,calc(100vw - 2 * var(--margin) - 8px))}
   .mast-actions .motion {min-height:34px;padding-inline:8px;font-size:.74rem}
