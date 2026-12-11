@@ -28,6 +28,33 @@ test('entry responds to a forward wheel or upward touch gesture',()=>{
   assert.equal(entrance.acceptSwipe(36,12),false);
 });
 
+test('a single wheel burst stages the flock and momentum alone cannot start the film',()=>{
+  const input=entrance.createEntranceInput();
+  const first=input.wheel(920,100);
+  assert.ok(first.progress>0&&first.progress<.5);
+  assert.equal(first.committed,false);
+  let momentum;
+  for(let t=116;t<1220;t+=16) momentum=input.wheel(60*Math.exp(-(t-116)/350),t);
+  assert.deepEqual(momentum,first);
+  const second=input.wheel(480,1510);
+  assert.ok(second.progress>first.progress&&second.progress<1);
+  assert.equal(second.committed,false);
+  assert.deepEqual(input.wheel(160,1910),{progress:1,committed:true});
+});
+
+test('successive swipes accumulate and must spend time near the lake before committing',()=>{
+  const input=entrance.createEntranceInput();
+  for(const now of [100,290,485]) {
+    input.startSwipe();
+    assert.equal(input.swipe(510,now).committed,false);
+  }
+  assert.equal(input.swipe(-100,1300).committed,false);
+  input.startSwipe();
+  assert.deepEqual(input.swipe(38,1400),{progress:1,committed:true});
+  input.reset();
+  assert.ok(input.wheel(210,1700).progress<.3);
+});
+
 test('the opening matches a recent interaction and can vary on the next visit',()=>{
   const first=entrance.chooseEntrance('water',null,()=>.05);
   const another=entrance.chooseEntrance('water',first.intro.id,()=>.05);
@@ -42,10 +69,21 @@ test('the entrance rush passes the fixed viewpoint and restores the ambient flig
   const eye={x:-4.8,y:1.52,z:59};
   const initial=flock.positions.slice(), headings=flock.velocity.slice(), poses=flock.poses.slice();
   const flyby=approach.createApproach(flock,eye,entrance.chooseEntrance('flock',null,()=>.05));
-  flyby.draw(.86);
-  assert.ok(flock.positions.some((value,index)=>index%3===2&&value>eye.z-17));
-  flyby.draw(1);
-  assert.ok(flock.positions.some((value,index)=>index%3===2&&value>eye.z));
+  const countBeyond=z=>flock.positions.filter((value,index)=>index%3===2&&value>z).length;
+  flyby.preview(.4);
+  const firstApproach=countBeyond(-10);
+  assert.ok(firstApproach>0);
+  flyby.preview(.94);
+  const held=flock.positions.slice(),leadCount=countBeyond(eye.z-20);
+  assert.ok(leadCount>30);
+  assert.equal(countBeyond(eye.z),0);
+  flyby.preview(.94);
+  assert.deepEqual(flock.positions,held);
+  const rush=flyby.commit();
+  rush(0);
+  assert.deepEqual(flock.positions,held);
+  rush(1);
+  assert.ok(countBeyond(eye.z)>leadCount*2);
   assert.deepEqual(eye,{x:-4.8,y:1.52,z:59});
   flyby.restore();
   assert.deepEqual(flock.positions,initial);
