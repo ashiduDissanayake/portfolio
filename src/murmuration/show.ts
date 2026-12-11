@@ -51,6 +51,7 @@ export function mountMurmuration(section: HTMLElement, host: HTMLElement, initia
   let top = 0, visible = false, moving = initiallyMoving;
   let dirty = true, renderAt = 0, inputCount = 0;
   let greetingScroll = 0;
+  let waterInputs=0;
   let opening = enter && initiallyMoving && canopy ? 0 : 1;
   let enteredAt:number|undefined;
   let ambientAt = 0;
@@ -169,6 +170,11 @@ export function mountMurmuration(section: HTMLElement, host: HTMLElement, initia
 
   function wake(x: number,y: number) {
     if (!moving || opening<1) return;
+    if(atmosphere.touchWater(camera,x,y,time)) {
+      host.dataset.waterTouches=String(++waterInputs);
+      schedule();
+      return;
+    }
     let hit = -1;
     let min = Math.pow(Math.max(27,width*.033),2);
     const { positions, total } = flock;
@@ -258,6 +264,7 @@ export function mountMurmuration(section: HTMLElement, host: HTMLElement, initia
       birds.dispose();
       host.replaceChildren();
       delete host.dataset.renderer;
+      delete host.dataset.waterTouches;
       delete section.dataset.entrance;
     },
   };

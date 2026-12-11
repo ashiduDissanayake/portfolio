@@ -2,6 +2,7 @@ import { Vector3, type PerspectiveCamera } from 'three';
 import { clamp, ease, mix, randomSource } from './flock';
 import { type Conditions } from './conditions';
 import { makeTerrain } from './terrain';
+import { hitLake, makeLake } from './lake';
 
 type Color = [number,number,number];
 const blend = (a:Color,b:Color,t:number):Color => [mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t)];
@@ -53,6 +54,7 @@ export function drawAtmosphere(canvas:HTMLCanvasElement,weatherLayer:HTMLCanvasE
   const effect=weatherLayer.getContext('2d');
   if (!g || !effect) return null;
   const terrain=makeTerrain(compact);
+  const lake=makeLake(compact);
   const clouds=[cloudMap(2.7,false),cloudMap(5.7,false),cloudMap(17.1,true)];
   const random=randomSource(427817);
   const stars=Array.from({length:compact?120:230},()=>[random(),random(),.36+random()**3*1.4,random()]);
@@ -143,7 +145,9 @@ export function drawAtmosphere(canvas:HTMLCanvasElement,weatherLayer:HTMLCanvasE
     }
     ctx.globalAlpha=1;
 
-    terrain(ctx,camera,width,height,time,weather,daylight,golden,haze);
+    terrain(ctx,camera,width,height,time,weather,daylight,golden,haze,()=>{
+      lake.draw(ctx,camera,width,height,time,weather,daylight,golden,horizon);
+    });
     const mist=ctx.createLinearGradient(0,horizon-height*.12,0,horizon+height*.25);
     const veil=[...horizonColor] as Color;
     mist.addColorStop(0,color(veil,0));
@@ -191,5 +195,14 @@ export function drawAtmosphere(canvas:HTMLCanvasElement,weatherLayer:HTMLCanvasE
     }
   }
 
-  return {resize,draw,setWeather,get weather(){return current;}};
+  return {
+    resize,draw,setWeather,
+    touchWater(camera:PerspectiveCamera,x:number,y:number,time:number) {
+      const point=hitLake(camera,width,height,x,y);
+      if(!point) return false;
+      lake.impact(point,time,1.42);
+      return true;
+    },
+    get weather(){return current;},
+  };
 }
