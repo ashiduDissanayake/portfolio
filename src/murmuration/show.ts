@@ -4,6 +4,8 @@ import type { Conditions } from './conditions';
 import { canvasBirds, webGLBirds, type BirdView } from './bird-view';
 import { clamp, createFlock } from './flock';
 import { createFlightDirector } from './director';
+import { approachDuration, type EntrancePlan } from './entrance-plan';
+import { createApproach } from './approach';
 
 function surface() {
   const canvas=document.createElement('canvas');
@@ -41,6 +43,7 @@ export function mountMurmuration(section:HTMLElement,host:HTMLElement,initiallyM
   let down:{x:number;y:number;id:number}|undefined;
   let hover:{x:number;y:number;at:number;heard:boolean}|undefined;
   let nextGlance=0;
+  let approach:{start:number;flight:ReturnType<typeof createApproach>}|undefined;
   host.dataset.birdCount=String(flock.total);
 
   function schedule() {
@@ -72,7 +75,7 @@ export function mountMurmuration(section:HTMLElement,host:HTMLElement,initiallyM
     if(!visible||document.hidden||signal.aborted) return;
     const delta=last?clamp((now-last)/1000,0,.132):1/60;
     last=now;
-    if(moving) {
+    if(moving&&!approach) {
       acc+=delta;
       while(acc>=1/32) {
         const {breeze,gusts,windX,windZ}=atmosphere.weather;
@@ -84,7 +87,7 @@ export function mountMurmuration(section:HTMLElement,host:HTMLElement,initiallyM
       }
     }
     if(dirty||now>=renderAt) {
-      if(moving&&hover&&!hover.heard&&now-hover.at>=360&&now>=nextGlance) {
+      if(moving&&!approach&&hover&&!hover.heard&&now-hover.at>=360&&now>=nextGlance) {
         const target=nearestBird(hover.x,hover.y,29);
         if(target) {
           flock.acknowledge(flock.positions[target.index],flock.positions[target.index+1],flock.positions[target.index+2]);
@@ -93,7 +96,9 @@ export function mountMurmuration(section:HTMLElement,host:HTMLElement,initiallyM
           host.dataset.response='glance';
         }
       }
-      flock.animate(time);
+      const flightElapsed=approach?clamp(now-approach.start,0,approachDuration):0;
+      approach?.flight.draw(flightElapsed/approachDuration);
+      flock.animate(time+flightElapsed*.001);
       atmosphere.draw(camera,time,now,moving);
       birds.paint(camera,atmosphere.weather.sun);
       host.dataset.renderer=birds.kind;
@@ -119,7 +124,7 @@ export function mountMurmuration(section:HTMLElement,host:HTMLElement,initiallyM
   }
 
   function stir(x?:number,y?:number) {
-    if(!moving||!host.dataset.renderer) return;
+    if(approach||!moving||!host.dataset.renderer) return;
     let bird=flock.center;
     if(x!==undefined&&y!==undefined) {
       const target=nearestBird(x,y,compact?46:39);
@@ -191,6 +196,22 @@ export function mountMurmuration(section:HTMLElement,host:HTMLElement,initiallyM
     },
     setWeather(value:Conditions) {
       atmosphere.setWeather(value);
+      dirty=true;
+      schedule();
+    },
+    beginEntrance(plan:EntrancePlan,start:number) {
+      if(!moving||approach) return;
+      hover=undefined;
+      approach={start,flight:createApproach(flock,camera.position,plan)};
+      host.dataset.entranceFlight=plan.intro.route;
+      dirty=true;
+      schedule();
+    },
+    endEntrance() {
+      approach?.flight.restore();
+      approach=undefined;
+      delete host.dataset.entranceFlight;
+      last=0;
       dirty=true;
       schedule();
     },
