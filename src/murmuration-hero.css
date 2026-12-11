@@ -15,7 +15,8 @@ html:has(.hero)::-webkit-scrollbar {display:none}
 .murmuration-field:not([data-renderer]) canvas {visibility:hidden}
 .scene-keyboard-action {
   position:absolute;top:18px;left:18px;z-index:1;
-  padding:.75rem 1rem;min-height:44px;border:1px solid #f7f0d9;color:#fff8e3;background:#18302ad9;
+  display:grid;place-items:center;width:44px;height:44px;border-radius:50%;
+  border:1px solid #f7f0d9;color:#fff8e3;background:#18302ad9;
 }
 .scene-keyboard-action:not(:focus-visible) {clip-path:inset(50%);pointer-events:none}
 .mast-actions {display:flex;align-items:center;justify-self:end;gap:clamp(5px,1.2vw,16px)}

@@ -18,6 +18,7 @@ attribute vec3 birdVelocity;
 attribute vec4 birdPose;
 uniform float time;
 varying float sheen;
+varying float alarm;
 varying float distanceToView;
 void main() {
   float phase = time*(13.0+birdPose.x*15.0)+birdPose.y;
@@ -33,7 +34,8 @@ void main() {
   vec3 pos = birdPosition + (right*p.x + up*p.y + forward*p.z)*birdPose.x;
   vec4 eye = viewMatrix*vec4(pos,1.);
   distanceToView = -eye.z;
-  sheen = clamp(.24+.55*abs(flap*.38+birdPose.z)+birdPose.w*.19,0.,1.);
+  sheen = clamp(.24+.55*abs(flap*.38+birdPose.z),0.,1.);
+  alarm = smoothstep(.19,.84,birdPose.w);
   gl_Position = projectionMatrix*eye;
 }
 `;
@@ -41,10 +43,12 @@ void main() {
 const fragment = `
 uniform float dark;
 varying float sheen;
+varying float alarm;
 varying float distanceToView;
 void main() {
   vec3 ink = mix(vec3(.115,.13,.18),vec3(.28,.24,.25),sheen);
   ink = mix(ink,mix(vec3(.21,.28,.34),vec3(.53,.58,.60),sheen),dark);
+  ink = mix(ink,mix(vec3(.046,.051,.072),vec3(.17,.22,.27),dark),alarm*.88);
   float focus = 1.0-smoothstep(71.,123.,distanceToView)*.48;
   gl_FragColor = vec4(ink,focus*smoothstep(1.4,4.0,distanceToView));
 }
@@ -121,12 +125,13 @@ export function canvasBirds(canvas: HTMLCanvasElement, flock: Flock): BirdView {
       g.clearRect(0,0,width,height);
       const focal = camera.projectionMatrix.elements[5]*height*.5;
       const {positions,velocity,poses,total} = flock;
-      for (let group = 0; group < 3; group++) {
-        g.fillStyle = (sun<-9 ? ['#89979fa0','#657785cc','#435565e5'] : ['#302c37b8','#35313fd8','#232635eb'])[group];
+      const palette = sun<-9 ? ['#89979fa0','#657785cc','#435565e5','#253648ef'] : ['#302c37b8','#35313fd8','#232635eb','#101721f4'];
+      for (let group = 0; group < palette.length; group++) {
+        g.fillStyle = palette[group];
         g.beginPath();
         for (let i = 0; i < total; i++) {
-          if (i%3 !== group) continue;
           const ix=i*3, pose=i*4;
+          if ((poses[pose+3]>.35?3:i%3) !== group) continue;
           p.fromArray(positions,ix).applyMatrix4(camera.matrixWorldInverse);
           const depth=-p.z;
           if (depth < 2) continue;

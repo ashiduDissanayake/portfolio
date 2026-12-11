@@ -16,12 +16,12 @@ export function mountMurmuration(section:HTMLElement,host:HTMLElement,initiallyM
   const {signal}=controller;
   const compact=matchMedia('(max-width: 720px)').matches;
   const land=surface(),falling=surface();
-  const environment=drawAtmosphere(land,falling,compact,initialWeather,()=>{dirty=true;schedule();});
-  if(!environment) return;
-  const atmosphere=environment;
   let birdCanvas=surface();
   const gl=birdCanvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power'});
   const flock=createFlock(gl?(compact?2400:5600):(compact?1340:2950));
+  const environment=drawAtmosphere(land,falling,compact,initialWeather,flock,()=>{dirty=true;schedule();});
+  if(!environment) return;
+  const atmosphere=environment;
   let birds:BirdView;
   if(gl) {
     try { birds=webGLBirds(birdCanvas,flock,gl); }
@@ -93,6 +93,7 @@ export function mountMurmuration(section:HTMLElement,host:HTMLElement,initiallyM
       atmosphere.draw(camera,time,now,moving);
       birds.paint(camera,time,atmosphere.weather.sun);
       host.dataset.renderer=birds.kind;
+      host.dataset.flight=flock.flight;
       renderAt=now+(compact?42:31);
       dirty=false;
     }
@@ -118,9 +119,9 @@ export function mountMurmuration(section:HTMLElement,host:HTMLElement,initiallyM
         if(d<nearest) {nearest=d;best=i*3;}
       }
     }
-    if(best>=0) flock.stir(positions[best],positions[best+1],positions[best+2]);
-    else flock.stir();
-    host.dataset.gestures=String(++stirCount);
+    if(best>=0?flock.stir(positions[best],positions[best+1],positions[best+2]):flock.stir()) {
+      host.dataset.gestures=String(++stirCount);
+    }
   }
 
   function resetLook() {

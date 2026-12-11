@@ -1,5 +1,5 @@
 import { Vector3, type PerspectiveCamera } from 'three';
-import { clamp, ease, mix, randomSource } from './flock';
+import { clamp, ease, mix, randomSource, type Flock } from './flock';
 import { type Conditions } from './conditions';
 import { makeTerrain } from './terrain';
 import { hitLake, makeLake } from './lake';
@@ -49,12 +49,13 @@ function cloudMap(seed:number,heavy:boolean) {
   return map;
 }
 
-export function drawAtmosphere(canvas:HTMLCanvasElement,weatherLayer:HTMLCanvasElement,compact:boolean,initial:Conditions,update:()=>void) {
+export function drawAtmosphere(canvas:HTMLCanvasElement,weatherLayer:HTMLCanvasElement,compact:boolean,initial:Conditions,
+  flock:Flock,update:()=>void) {
   const g=canvas.getContext('2d',{alpha:false});
   const effect=weatherLayer.getContext('2d');
   if (!g || !effect) return null;
   const terrain=makeTerrain(compact,update);
-  const lake=makeLake(compact);
+  const lake=makeLake(compact,flock);
   const clouds=[cloudMap(2.7,false),cloudMap(5.7,false),cloudMap(17.1,true)];
   const random=randomSource(427817);
   const stars=Array.from({length:compact?120:230},()=>[random(),random(),.36+random()**3*1.4,random()]);
@@ -200,7 +201,7 @@ export function drawAtmosphere(canvas:HTMLCanvasElement,weatherLayer:HTMLCanvasE
     touchWater(camera:PerspectiveCamera,x:number,y:number,time:number) {
       const point=hitLake(camera,width,height,x,y);
       if(!point||terrain.depth(x,y)+.055<point.depth) return false;
-      lake.impact(point,time,1.42);
+      lake.impact(point,time,2.8,2.15);
       return true;
     },
     get weather(){return current;},

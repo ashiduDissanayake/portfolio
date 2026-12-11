@@ -6,7 +6,7 @@ export function randomSource(seed: number) {
   return () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
 }
 
-type Tap = { x: number; y: number; z: number; at: number };
+type Tap = { x: number; y: number; z: number; at: number; east: number; north: number };
 const cellSize = 3.6;
 const grid = { x: 34, y: 16, z: 28 };
 const bins = grid.x*grid.y*grid.z;
@@ -24,11 +24,15 @@ export function createFlock(total: number) {
   const motion = new Float32Array(bins*3);
   const signal = new Float32Array(total);
   const influence = new Float32Array(bins);
+  const lowBirds = new Uint8Array(total);
+  const lowOffsets = new Float32Array(3*total);
   const center = { x: 0, y: 0, z: 0 };
-  let taps: Tap[] = [];
+  let tap: Tap | undefined;
   let clock = 0, yaw = 0, cos = 1, sin = 0;
   let driftX = 0, driftY = 0, driftZ = 0;
   let width = 18, height = 6, depth = 8;
+  const passDuration = 12.5;
+  let nextPass = 6, passStart = -Infinity, direction = -1;
 
   function weather() {
     const x = 6.9*Math.sin(clock*.285-.65) + 2.6*Math.sin(clock*.53+.6);
@@ -64,11 +68,35 @@ export function createFlock(total: number) {
     poses[i*4] = .087+Math.pow(random(),1.55)*.234;
     poses[i*4+1] = random()*Math.PI*2;
   }
+  for (let i=0; i<total; i++) {
+    const k=i*3,angle=random()*Math.PI*2;
+    const radius=Math.sqrt(random());
+    lowOffsets[k]=Math.cos(angle)*radius;
+    lowOffsets[k+1]=(random()-.5)*1.48;
+    lowOffsets[k+2]=Math.sin(angle)*radius;
+  }
 
   function step(dt:number,windX=0,windZ=0,gust=0) {
     clock += dt;
     weather();
-    taps = taps.filter(tap => clock-tap.at < 2.9);
+    if (tap && clock-tap.at > 3.1) tap = undefined;
+    if (clock >= nextPass) {
+      passStart = nextPass;
+      nextPass += 43;
+      direction *= -1;
+      // Choose a contiguous group from whichever side leads into the dive.
+      for (let i = 0; i < total; i++) {
+        const k=i*3;
+        lowBirds[i] = Number((positions[k]-center.x)*direction < -.65 && i%3 === 0);
+      }
+    }
+    const passAge = clock-passStart;
+    const passing = passAge >= 0 && passAge < passDuration;
+    const release = passing ? ease(clamp(passAge/2.8))*ease(clamp((passDuration-passAge)/3.0)) : 0;
+    const descent = passing ? ease(clamp((passAge-.8)/4.2))*ease(clamp((11.7-passAge)/3.4)) : 0;
+    const passX = direction*mix(-14,15,clamp((passAge-1.7)/8.6));
+    const passY = mix(center.y,1.46,descent);
+    const passZ = mix(center.z,-4.4,descent);
     heads.fill(-1);
     population.fill(0);
     motion.fill(0);
@@ -136,20 +164,37 @@ export function createFlock(total: number) {
         other = next[other]; visited++;
       }
 
-      let ripple = 0;
-      for (const tap of taps) {
-        const tx=x-tap.x, ty=y-tap.y, tz=z-tap.z;
-        const dist=Math.hypot(tx,ty,tz), age=clock-tap.at;
-        const wave=clamp(1-Math.abs(dist-(1.6+age*25))/6.2)*Math.exp(-age*.63);
-        const outward = wave*9.3/(dist+1.4);
-        ax += tx*outward;
-        ay += ty*outward+wave*6.0;
-        az += tz*outward;
-        ripple=Math.max(ripple,wave);
+      if (passing && lowBirds[i]) {
+        const phase=poses[look+1];
+        const along=lowOffsets[k],cross=lowOffsets[k+2];
+        const lead=7.9*along+.55*Math.sin(clock*1.25+phase*4.7);
+        const side=4.9*cross-.9*direction*along;
+        const lift=poses[look]*2.8+lowOffsets[k+1]+Math.sin(clock*1.6+phase)*.28
+          +.77*along*along+.21*cross;
+        ax=mix(ax,((passX+lead-x)*2.1+direction*2.8-vx)*2.35,release);
+        ay=mix(ay,((passY+lift-y)*2.65-vy)*2.55,release);
+        az=mix(az,((passZ+side-z)*1.92-vz)*2.4,release);
       }
-      const pulse = signal[i] = Math.max(ripple,signal[i]*.90,change/count*.90);
-      poses[look+2] = clamp(.54*curl-ax*.063+pulse*.61,-.98,.98);
-      poses[look+3] = pulse;
+
+      let front = 0;
+      if (tap) {
+        const tx=x-tap.x, ty=y-tap.y, tz=z-tap.z;
+        const forward=tx*tap.east+tz*tap.north;
+        const dist=Math.hypot(tx,ty*.66,tz)-forward*.42;
+        const age=clock-tap.at;
+        // The steep front rolls the wings. The wider wake has enough time
+        // to open a gap before ordinary cohesion folds the birds back in.
+        const lag=age-dist/22;
+        front=ease(clamp(1-Math.abs(lag-.05)/.17))*Math.exp(-age*.38);
+        const wake=ease(clamp(1-Math.abs(lag-.28)/.43))*Math.exp(-age*.32);
+        const outward=wake*(9.1+7.0*(i%7===0?1:0))/(Math.hypot(tx,ty,tz)+3.5);
+        ax+=tx*outward;
+        ay+=ty*outward+wake*(i%7===0?6.5:1.65);
+        az+=tz*outward;
+      }
+      const pulse = signal[i] = Math.max(front,signal[i]*.83,change/count*.74);
+      poses[look+2] = clamp(.58*curl-ax*.047+pulse*1.12,-1.26,1.26);
+      poses[look+3] = Math.max(front,pulse*.67);
       velocity[k] = vx+dt*ax;
       velocity[k+1] = vy+dt*ay;
       velocity[k+2] = vz+dt*az;
@@ -160,10 +205,19 @@ export function createFlock(total: number) {
   }
 
   function stir(x = center.x, y = center.y, z = center.z) {
-    taps = [...taps.slice(-2), { x,y,z,at:clock }];
+    if (tap && clock-tap.at < .68) return false;
+    const dx=center.x-x, dz=center.z-z;
+    const distance=Math.hypot(dx,dz);
+    tap={x,y,z,at:clock,east:distance>.2?dx/distance:1,north:distance>.2?dz/distance:0};
+    return true;
   }
 
-  return {positions,velocity,poses,total,center,step,stir};
+  return {positions,velocity,poses,total,center,step,stir,
+    get flight() {
+      const age=clock-passStart;
+      if (age>=4.5 && age<9.6) return 'skimming';
+      return age>=0 && age<passDuration ? 'low-pass' : 'murmuration';
+    }};
 }
 
 export type Flock = ReturnType<typeof createFlock>;

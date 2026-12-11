@@ -32,6 +32,10 @@ export default function MurmurationHero({ moving,weather }: { moving:boolean;wea
 
   return <section id="top" ref={section} className="hero" aria-label="Starlings over a lake">
     <div className="murmuration-field" ref={canvasHost} aria-hidden="true"/>
-    {moving && <button className="scene-keyboard-action" type="button" onClick={()=>scene.current?.stir()}>Disturb the flock</button>}
+    {moving && <button className="scene-keyboard-action" type="button" aria-label="Disturb the flock" onClick={()=>scene.current?.stir()}>
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+        <path d="M3 8c4 0 7 1 9 5 2-4 5-5 9-5M7 17l2 2m6 0 2-2" strokeLinecap="round"/>
+      </svg>
+    </button>}
   </section>;
 }
