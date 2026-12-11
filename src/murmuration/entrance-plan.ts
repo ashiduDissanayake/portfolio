@@ -1,4 +1,11 @@
-export const approachDuration=1720;
+export const approachDuration=3350;
+export const settleDuration=680;
+export const entranceBeats=[
+  {id:'hello',duration:2100},
+  {id:'profile',duration:4800},
+  {id:'welcome',duration:2100},
+] as const;
+export type EntranceBeat=(typeof entranceBeats)[number]['id'];
 export type EntranceIntent='flock'|'water'|'watch';
 export type FlightRoute='arc'|'canopy'|'weave';
 
@@ -42,5 +49,48 @@ export function acceptWheel(deltaX:number,deltaY:number,modified:boolean) {
 }
 
 export function acceptSwipe(deltaX:number,deltaY:number) {
-  return deltaY>=18&&deltaY>Math.abs(deltaX)*1.2;
+  return deltaY>=14&&deltaY>Math.abs(deltaX)*1.2;
+}
+
+const commitDistance=860;
+const gestureLimit=360;
+const gestureGap=175;
+const minimumLeadIn=950;
+
+export function createEntranceInput() {
+  let distance=0, first:number|undefined, previousWheel=-Infinity, gestureDistance=0;
+  let wheelStarted=-Infinity, previousDelta=0;
+
+  function add(delta:number,now:number) {
+    if(delta<=0) return {progress:distance/commitDistance,committed:false};
+    first??=now;
+    const accepted=Math.min(delta,gestureLimit-gestureDistance);
+    gestureDistance+=accepted;
+    distance=Math.min(commitDistance,distance+accepted);
+    return {progress:distance/commitDistance,committed:accepted>0&&distance>=commitDistance&&now-first>=minimumLeadIn};
+  }
+
+  return {
+    wheel(delta:number,now:number) {
+      const gap=now-previousWheel;
+      const renewed=delta>=55&&delta>previousDelta*2.4&&now-wheelStarted>=240;
+      const notches=gap>=65&&delta>=40&&delta===previousDelta&&now-wheelStarted>=420;
+      if(gap>=gestureGap||renewed||notches) {
+        gestureDistance=0;
+        wheelStarted=now;
+      }
+      previousWheel=now;
+      previousDelta=delta;
+      return add(delta,now);
+    },
+    startSwipe() {gestureDistance=0;previousWheel=-Infinity;},
+    swipe:add,
+    reset() {
+      gestureDistance=0;
+      distance=0;
+      first=undefined;
+      previousWheel=-Infinity;
+      previousDelta=0;
+    },
+  };
 }

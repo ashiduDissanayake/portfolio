@@ -43,7 +43,10 @@ export function mountMurmuration(section:HTMLElement,host:HTMLElement,initiallyM
   let down:{x:number;y:number;id:number}|undefined;
   let hover:{x:number;y:number;at:number;heard:boolean}|undefined;
   let nextGlance=0;
-  let approach:{start:number;flight:ReturnType<typeof createApproach>}|undefined;
+  let approach:{
+    flight:ReturnType<typeof createApproach>;target:number;shown:number;started:number;
+    rush?:{start:number;draw:(progress:number)=>void};
+  }|undefined;
   host.dataset.birdCount=String(flock.total);
 
   function schedule() {
@@ -96,9 +99,15 @@ export function mountMurmuration(section:HTMLElement,host:HTMLElement,initiallyM
           host.dataset.response='glance';
         }
       }
-      const flightElapsed=approach?clamp(now-approach.start,0,approachDuration):0;
-      approach?.flight.draw(flightElapsed/approachDuration);
-      flock.animate(time+flightElapsed*.001);
+      if(approach?.rush) {
+        approach.rush.draw(clamp((now-approach.rush.start)/approachDuration));
+      } else if(approach&&approach.shown!==approach.target) {
+        const remaining=approach.target-approach.shown;
+        approach.shown=Math.abs(remaining)<.0008?approach.target:approach.shown+remaining*(1-Math.exp(-delta*12));
+        approach.flight.preview(approach.shown);
+        host.dataset.entranceProgress=approach.shown.toFixed(3);
+      }
+      flock.animate(time+(approach?Math.max(0,now-approach.started)*.001:0));
       atmosphere.draw(camera,time,now,moving);
       birds.paint(camera,atmosphere.weather.sun);
       host.dataset.renderer=birds.kind;
@@ -186,6 +195,14 @@ export function mountMurmuration(section:HTMLElement,host:HTMLElement,initiallyM
   sizeObserver.observe(host);
   measure();
 
+  function approachFor(plan:EntrancePlan) {
+    if(!approach) {
+      hover=undefined;
+      approach={flight:createApproach(flock,camera.position,plan),target:0,shown:0,started:performance.now()};
+    }
+    return approach;
+  }
+
   return {
     setMotion(enabled:boolean) {
       moving=enabled;
@@ -199,10 +216,17 @@ export function mountMurmuration(section:HTMLElement,host:HTMLElement,initiallyM
       dirty=true;
       schedule();
     },
+    stageEntrance(plan:EntrancePlan,progress:number) {
+      if(!moving) return;
+      const current=approachFor(plan);
+      current.target=progress;
+      dirty=true;
+      schedule();
+    },
     beginEntrance(plan:EntrancePlan,start:number) {
-      if(!moving||approach) return;
-      hover=undefined;
-      approach={start,flight:createApproach(flock,camera.position,plan)};
+      if(!moving||approach?.rush) return;
+      const current=approachFor(plan);
+      current.rush={start,draw:current.flight.commit()};
       host.dataset.entranceFlight=plan.intro.route;
       dirty=true;
       schedule();
@@ -211,6 +235,7 @@ export function mountMurmuration(section:HTMLElement,host:HTMLElement,initiallyM
       approach?.flight.restore();
       approach=undefined;
       delete host.dataset.entranceFlight;
+      delete host.dataset.entranceProgress;
       last=0;
       dirty=true;
       schedule();
