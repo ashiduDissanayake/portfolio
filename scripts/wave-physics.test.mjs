@@ -1,0 +1,49 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { build } from 'esbuild';
+
+async function loadSource(entry) {
+  const result=await build({entryPoints:[entry],bundle:true,format:'esm',write:false});
+  return import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'));
+}
+
+const [waves,shore]=await Promise.all([
+  loadSource('src/murmuration/wave-physics.ts'),
+  loadSource('src/murmuration/shoreline.ts'),
+]);
+
+test('the opening faces water from dry ground and depth increases away from the waterline',()=>{
+  assert.ok(shore.shoreDistance(-4.8,59)<0);
+  assert.ok(shore.shoreDistance(0,47)>0);
+  assert.equal(shore.depthFromShore(0),0);
+  assert.ok(shore.depthFromShore(.5)<shore.depthFromShore(2));
+  assert.ok(shore.depthFromShore(2)<shore.depthFromShore(8));
+});
+
+test('the small-wave model disperses and its radial impulse moves outward and weakens',()=>{
+  assert.ok(waves.angularFrequency(15,.065)<waves.angularFrequency(15,.85));
+  for(const depth of [.065,.22,.85]) {
+    for(const k of [12,48,180]) {
+      const epsilon=1e-4;
+      const derivative=(waves.angularFrequency(k+epsilon,depth)-waves.angularFrequency(k-epsilon,depth))/(2*epsilon);
+      assert.ok(Math.abs(derivative-waves.groupVelocity(k,depth))<1e-6);
+    }
+    assert.equal(waves.rippleSampler(depth,0)(.14),0);
+    assert.equal(waves.rippleSampler(depth,.8)(0),0);
+    assert.equal(waves.rippleSampler(depth,waves.maxRippleAge)(.14),0);
+    assert.equal(waves.rippleSampler(depth,.8)(waves.maxRippleRadius),0);
+    const early=strongestWave(waves.rippleSampler(depth,.4));
+    const late=strongestWave(waves.rippleSampler(depth,2.1));
+    assert.ok(late.radius>early.radius+.25);
+    assert.ok(late.amplitude<early.amplitude);
+  }
+});
+
+function strongestWave(slope) {
+  let amplitude=0,radius=0;
+  for(let r=.008;r<1;r+=.008) {
+    const v=Math.abs(slope(r));
+    if(v>amplitude) { amplitude=v; radius=r; }
+  }
+  return {amplitude,radius};
+}
