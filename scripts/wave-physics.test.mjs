@@ -7,14 +7,51 @@ async function loadSource(entry) {
   return import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'));
 }
 
-const [waves,shore,ground,flocking,bird,directing]=await Promise.all([
+const [waves,shore,ground,flocking,bird,directing,entrance,approach]=await Promise.all([
   loadSource('src/murmuration/wave-physics.ts'),
   loadSource('src/murmuration/shoreline.ts'),
   loadSource('src/murmuration/ground-surface.ts'),
   loadSource('src/murmuration/flock.ts'),
   loadSource('src/murmuration/starling.ts'),
   loadSource('src/murmuration/director.ts'),
+  loadSource('src/murmuration/entrance-plan.ts'),
+  loadSource('src/murmuration/approach.ts'),
 ]);
+
+test('entry responds to a forward wheel or upward touch gesture',()=>{
+  assert.equal(entrance.acceptWheel(0,48,false),true);
+  assert.equal(entrance.acceptWheel(0,-48,false),false);
+  assert.equal(entrance.acceptWheel(0,48,true),false);
+  assert.equal(entrance.acceptWheel(48,12,false),false);
+  assert.equal(entrance.acceptSwipe(4,36),true);
+  assert.equal(entrance.acceptSwipe(4,12),false);
+  assert.equal(entrance.acceptSwipe(36,12),false);
+});
+
+test('the opening matches a recent interaction and can vary on the next visit',()=>{
+  const first=entrance.chooseEntrance('water',null,()=>.05);
+  const another=entrance.chooseEntrance('water',first.intro.id,()=>.05);
+  assert.equal(first.intro.id,'field');
+  assert.notEqual(another.intro.id,first.intro.id);
+  assert.equal(entrance.chooseEntrance('flock',null,()=>.04).intro.id,'systems');
+  assert.equal(entrance.chooseEntrance('watch',null,()=>.04).intro.route,'canopy');
+});
+
+test('the entrance rush passes the fixed viewpoint and restores the ambient flight',()=>{
+  const flock=flocking.createFlock(900,300);
+  const eye={x:-4.8,y:1.52,z:59};
+  const initial=flock.positions.slice(), headings=flock.velocity.slice(), poses=flock.poses.slice();
+  const flyby=approach.createApproach(flock,eye,entrance.chooseEntrance('flock',null,()=>.05));
+  flyby.draw(.86);
+  assert.ok(flock.positions.some((value,index)=>index%3===2&&value>eye.z-17));
+  flyby.draw(1);
+  assert.ok(flock.positions.some((value,index)=>index%3===2&&value>eye.z));
+  assert.deepEqual(eye,{x:-4.8,y:1.52,z:59});
+  flyby.restore();
+  assert.deepEqual(flock.positions,initial);
+  assert.deepEqual(flock.velocity,headings);
+  assert.deepEqual(flock.poses,poses);
+});
 
 test('flight choices can vary across visits and avoid immediately repeating a passive pass',()=>{
   const quiet=directing.createFlightDirector(()=>.05);

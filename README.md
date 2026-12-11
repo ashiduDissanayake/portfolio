@@ -36,7 +36,7 @@ To regenerate the runtime models and still pose, run `blender -b -t 3 -P scripts
 
 ## Landscape and murmuration
 
-The opening fills the viewport with the lake and starlings. The camera stays anchored on the bank. The pointer can disturb the birds or water across the width of the scene. Native scrolling moves down into the portfolio.
+The opening fills the viewport with the lake and starlings. The camera stays anchored on the bank. The pointer can disturb the birds or water across the width of the scene. The first forward scroll or upward swipe sends birds past the viewpoint. A white wash reveals a short introduction and then gives way to the portfolio, where native scrolling resumes. The introduction and flight path draw on what the visitor did at the lake, with a different introduction on the next visit in the same tab.
 
 The starling rig uses the common starling’s broad torso, triangular wings, short tail, fine pointed bill, and dark plumage. The shared proportions start from a 31–40 cm wingspan. Distant silhouettes are slightly enlarged and the low flight comes nearer to the bank so the wing shapes read in the fixed frame. The WebGL mesh and Canvas outlines use the same wing proportions, roll angle, and flight cycle. See the [Cornell Lab identification guide](https://www.allaboutbirds.org/guide/European_Starling/id) and the [RSPB starling profile](https://www.rspb.org.uk/birds-and-wildlife/starling).
 
@@ -44,7 +44,7 @@ Wing motion alternates quick beats with short glides and partial folds. The refl
 
 The browser clock lights the default scene. **Weather → Use my location** takes a one-time browser location reading, rounds it to one decimal place on the device, and sends that approximate point through `POST /api/weather` to [Open-Meteo](https://open-meteo.com/) or [MET Norway](https://www.met.no/en). If the hosted route is unavailable, the browser tries the same providers with the same rounded location. The app keeps the rounded point in memory for this page visit and refreshes conditions every 15 minutes while the page is visible. Coordinates are absent from the response. Solar position drives the lighting, wind direction and gusts move trees, grass, clouds and birds, and temperature, humidity, cloud cover and precipitation change the palette and atmosphere.
 
-The navigation, weather presets, and Motion toggle appear immediately below the opening. Motion pauses the simulation. Keyboard users can skip to the portfolio or tab to the flock interaction.
+The navigation, weather presets, and Motion toggle appear immediately below the opening. Motion pauses the simulation. Keyboard visitors can skip straight to the portfolio or start the entrance, read at their own pace, and continue. Reduced motion opens the introduction directly. Section and project links open at their destinations.
 
 ### Lakebank
 
