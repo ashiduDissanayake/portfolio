@@ -7,9 +7,10 @@ async function loadSource(entry) {
   return import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'));
 }
 
-const [waves,shore]=await Promise.all([
+const [waves,shore,ground]=await Promise.all([
   loadSource('src/murmuration/wave-physics.ts'),
   loadSource('src/murmuration/shoreline.ts'),
+  loadSource('src/murmuration/ground-surface.ts'),
 ]);
 
 test('the opening faces water from dry ground and depth increases away from the waterline',()=>{
@@ -18,6 +19,18 @@ test('the opening faces water from dry ground and depth increases away from the 
   assert.equal(shore.depthFromShore(0),0);
   assert.ok(shore.depthFromShore(.5)<shore.depthFromShore(2));
   assert.ok(shore.depthFromShore(2)<shore.depthFromShore(8));
+});
+
+test('the shared terrain stays continuous across both banks',()=>{
+  for(const z of [38,15,-36,-70]) {
+    for(const [x,inside] of [[shore.leftShore(z),1],[shore.rightShore(z),-1]]) {
+      assert.ok(Math.abs(ground.elevation(x,z)-shore.waterLevel)<1e-10);
+      const dry=ground.elevation(x-.01*inside,z);
+      const wet=ground.elevation(x+.01*inside,z);
+      assert.ok(dry>=shore.waterLevel && wet<shore.waterLevel);
+      assert.ok(dry-wet<.003);
+    }
+  }
 });
 
 test('the small-wave model disperses and its radial impulse moves outward and weakens',()=>{
