@@ -22,6 +22,13 @@ test('server serves the homepage shell and bundled frontend assets', async () =>
     assert.equal(model.headers.get('content-type'), 'model/gltf-binary');
     assert.equal(new Uint8Array(await model.arrayBuffer()).slice(0, 4).toString(), '103,108,84,70');
   }
+  for (const material of ['gravel', 'mud', 'verge']) {
+    for (const layer of ['color', 'surface']) {
+      const texture = await get(`/media/shore/${material}-${layer}.webp`);
+      assert.equal(texture.status, 200);
+      assert.equal(texture.headers.get('content-type'), 'image/webp');
+    }
+  }
   assert.equal((await get('/media/duothan-champions.webp')).status, 200);
   assert.equal((await get('/media/hydrapath-poster.webp')).status, 200);
   assert.equal((await get('/unknown-file')).status, 404);

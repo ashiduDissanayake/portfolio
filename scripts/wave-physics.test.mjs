@@ -7,11 +7,24 @@ async function loadSource(entry) {
   return import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'));
 }
 
-const [waves,shore,ground]=await Promise.all([
+const [waves,shore,ground,eye]=await Promise.all([
   loadSource('src/murmuration/wave-physics.ts'),
   loadSource('src/murmuration/shoreline.ts'),
   loadSource('src/murmuration/ground-surface.ts'),
+  loadSource('src/murmuration/eye.ts'),
 ]);
+
+test('the central interaction zone keeps a neutral view and the sides ease symmetrically',()=>{
+  assert.deepEqual(eye.eyeTarget(.42,-1),{center:true,yaw:0,pitch:0});
+  assert.deepEqual(eye.eyeTarget(-.42,1),{center:true,yaw:0,pitch:0});
+  const right=eye.eyeTarget(1,1);
+  const left=eye.eyeTarget(-1,1);
+  assert.ok(!right.center && !left.center);
+  assert.equal(right.yaw,-left.yaw);
+  assert.equal(right.pitch,left.pitch);
+  assert.ok(eye.eyeTarget(.43,1).yaw<right.yaw*.002);
+  assert.equal(eye.eyeTarget(2,2).pitch,right.pitch);
+});
 
 test('the opening faces water from dry ground and depth increases away from the waterline',()=>{
   assert.ok(shore.shoreDistance(-4.8,59)<0);
