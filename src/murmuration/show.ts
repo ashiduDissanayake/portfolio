@@ -2,8 +2,7 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import { drawAtmosphere } from './atmosphere';
 import type { Conditions } from './conditions';
 import { canvasBirds, webGLBirds, type BirdView } from './bird-view';
-import { clamp, createFlock, mix } from './flock';
-import { eyeTarget } from './eye';
+import { clamp, createFlock } from './flock';
 
 function surface() {
   const canvas=document.createElement('canvas');
@@ -18,7 +17,7 @@ export function mountMurmuration(section:HTMLElement,host:HTMLElement,initiallyM
   const land=surface(),falling=surface();
   let birdCanvas=surface();
   const gl=birdCanvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power'});
-  const flock=createFlock(gl?(compact?2400:5600):(compact?1340:2950));
+  const flock=createFlock(gl?(compact?1380:2760):(compact?920:1760));
   const environment=drawAtmosphere(land,falling,compact,initialWeather,flock,()=>{dirty=true;schedule();});
   if(!environment) return;
   const atmosphere=environment;
@@ -36,10 +35,8 @@ export function mountMurmuration(section:HTMLElement,host:HTMLElement,initiallyM
   const target=new Vector3(),probe=new Vector3();
   let frame=0,last=0,acc=0,time=0;
   let width=0,height=0,pixelRatio=0;
-  let yaw=0,pitch=0,wantedYaw=0,wantedPitch=0;
   let visible=false,moving=initiallyMoving,dirty=true,renderAt=0,stirCount=0,waterCount=0;
   let down:{x:number;y:number;id:number}|undefined;
-  host.dataset.pointerZone='center';
 
   function schedule() {
     if(!frame&&!document.hidden&&visible) frame=requestAnimationFrame(paint);
@@ -54,21 +51,15 @@ export function mountMurmuration(section:HTMLElement,host:HTMLElement,initiallyM
     camera.fov=narrow?50:40;
     camera.aspect=width/height;
     camera.position.set(-4.8,1.52,narrow?64:59);
+    const yaw=narrow?.038:.024,pitch=narrow?.075:.064;
+    target.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));
+    camera.lookAt(target.add(camera.position));
     camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
     atmosphere.resize(width,height,pixelRatio);
     birds.resize(width,height,pixelRatio);
     dirty=true;
     schedule();
-  }
-
-  function aim() {
-    const yawAngle=(width<720?.038:.024)+yaw;
-    const pitchAngle=(width<720?.075:.064)+pitch;
-    target.set(Math.sin(yawAngle)*Math.cos(pitchAngle),Math.sin(pitchAngle),-Math.cos(yawAngle)*Math.cos(pitchAngle));
-    camera.lookAt(target.add(camera.position));
-    camera.updateMatrixWorld();
-    host.dataset.heading=yaw.toFixed(3);
-    host.dataset.elevation=pitch.toFixed(3);
   }
 
   function paint(now:number) {
@@ -77,9 +68,6 @@ export function mountMurmuration(section:HTMLElement,host:HTMLElement,initiallyM
     const delta=last?clamp((now-last)/1000,0,.085):1/60;
     last=now;
     if(moving) {
-      const follow=1-Math.exp(-delta*9);
-      yaw=Math.abs(yaw-wantedYaw)<.00017?wantedYaw:mix(yaw,wantedYaw,follow);
-      pitch=Math.abs(pitch-wantedPitch)<.00017?wantedPitch:mix(pitch,wantedPitch,follow);
       acc+=delta;
       while(acc>=1/32) {
         const {breeze,gusts,windX,windZ}=atmosphere.weather;
@@ -89,9 +77,9 @@ export function mountMurmuration(section:HTMLElement,host:HTMLElement,initiallyM
       }
     }
     if(dirty||now>=renderAt) {
-      aim();
+      flock.animate(time);
       atmosphere.draw(camera,time,now,moving);
-      birds.paint(camera,time,atmosphere.weather.sun);
+      birds.paint(camera,atmosphere.weather.sun);
       host.dataset.renderer=birds.kind;
       host.dataset.flight=flock.flight;
       renderAt=now+(compact?42:31);
@@ -103,7 +91,6 @@ export function mountMurmuration(section:HTMLElement,host:HTMLElement,initiallyM
   function stir(x?:number,y?:number) {
     if(!moving||!host.dataset.renderer) return;
     if(x!==undefined&&y!==undefined) {
-      if(!eyeTarget(x/width*2-1,0).center) return;
       if(atmosphere.touchWater(camera,x,y,time)) {
         host.dataset.waterTouches=String(++waterCount);
         return;
@@ -124,11 +111,6 @@ export function mountMurmuration(section:HTMLElement,host:HTMLElement,initiallyM
     }
   }
 
-  function resetLook() {
-    wantedYaw=0;wantedPitch=0;
-    host.dataset.pointerZone='center';
-  }
-
   host.addEventListener('pointerdown',event=>{
     if(event.isPrimary&&event.button===0) down={x:event.clientX,y:event.clientY,id:event.pointerId};
   },{signal,passive:true});
@@ -142,14 +124,7 @@ export function mountMurmuration(section:HTMLElement,host:HTMLElement,initiallyM
     if(x>=0&&x<=width&&y>=0&&y<=height) stir(x,y);
   },{signal,passive:true});
   host.addEventListener('pointercancel',()=>{down=undefined;},{signal});
-  host.addEventListener('pointermove',event=>{
-    if(event.pointerType!=='mouse'||!moving) return;
-    const rect=host.getBoundingClientRect();
-    const look=eyeTarget((event.clientX-rect.left)/width*2-1,1-(event.clientY-rect.top)/height*2);
-    wantedYaw=look.yaw;wantedPitch=look.pitch;
-    host.dataset.pointerZone=look.center?'center':'edge';
-  },{signal,passive:true});
-  host.addEventListener('pointerleave',()=>{down=undefined;resetLook();},{signal});
+  host.addEventListener('pointerleave',()=>{down=undefined;},{signal});
   document.addEventListener('visibilitychange',()=>{last=0;schedule();},{signal});
   birdCanvas.addEventListener('webglcontextlost',event=>{
     event.preventDefault();
@@ -176,7 +151,6 @@ export function mountMurmuration(section:HTMLElement,host:HTMLElement,initiallyM
     setMotion(enabled:boolean) {
       moving=enabled;
       last=0;
-      if(!moving) {resetLook();yaw=0;pitch=0;}
       dirty=true;
       schedule();
     },

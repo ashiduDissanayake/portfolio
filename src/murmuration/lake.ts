@@ -3,6 +3,7 @@ import { clamp, mix, randomSource, type Flock } from './flock';
 import type { Conditions } from './conditions';
 import { bankGrain, depthFromShore, hash2, shoreDistance, smooth, waterLevel } from './shoreline';
 import { angularFrequency, groupVelocity, maxRippleAge, maxRippleRadius, rippleSampler } from './wave-physics';
+import { silhouetteGain } from './starling';
 
 type Point = {x:number;z:number};
 type Impact = Point & {at:number;depth:number;power:number;scale:number};
@@ -35,8 +36,8 @@ export function hitLake(camera:PerspectiveCamera,w:number,h:number,screenX:numbe
 }
 
 function reflectLowBirds(ctx:CanvasRenderingContext2D,camera:PerspectiveCamera,flock:Flock,
-  w:number,h:number,cutoff:number,time:number,light:number) {
-  const {positions,velocity,poses,total}=flock;
+  w:number,h:number,cutoff:number,light:number) {
+  const {positions,velocity,poses,wings,total}=flock;
   const m=camera.matrixWorld.elements,focal=camera.projectionMatrix.elements[5]*h*.5;
   const eyeY=2*waterLevel-camera.position.y;
   const sx=ctx.canvas.width/w,sy=ctx.canvas.height/cutoff;
@@ -53,11 +54,10 @@ function reflectLowBirds(ctx:CanvasRenderingContext2D,camera:PerspectiveCamera,f
     const x=(w*.5+(m[0]*dx+m[1]*dy+m[2]*dz)*projection)*sx;
     const y=(h*.5-(m[4]*dx+m[5]*dy+m[6]*dz)*projection)*sy;
     if(x< -2||x>ctx.canvas.width+2||y< -2||y>ctx.canvas.height+2) continue;
-    const size=projection*poses[p];
-    const flap=Math.sin(time*(13+poses[p]*15)+poses[p+1]);
-    const spread=Math.max(.44,size*sx*(.59+.39*Math.abs(flap)));
+    const size=projection*poses[p]*silhouetteGain(depth);
+    const spread=Math.max(.44,size*sx*wings[k+1]*(1-.45*wings[k+2]));
     const lean=Math.sign(velocity[k])*size*sy*.22;
-    const fold=Math.max(.39,size*sy*.64);
+    const fold=Math.max(.39,size*sy*(.39+.27*Math.abs(wings[k])));
     ctx.moveTo(x-spread,y+lean);ctx.lineTo(x,y-fold);
     ctx.lineTo(x+spread,y-lean);ctx.lineTo(x,y+fold*.34);ctx.closePath();
   }
@@ -111,7 +111,7 @@ export function makeLake(compact:boolean,flock:Flock) {
     reflections.drawImage(ctx.canvas,0,0,ctx.canvas.width,ctx.canvas.height*scaledH,0,0,sx,sy);
     // Sample birds from below the plane. Their reflection shares the same
     // perturbed ray as the captured sky and far bank.
-    if(flock.flight!=='murmuration') reflectLowBirds(reflections,camera,flock,w,h,h*scaledH,time,light);
+    if(flock.flight!=='murmuration') reflectLowBirds(reflections,camera,flock,w,h,h*scaledH,light);
     const reflection=reflections.getImageData(0,0,sx,sy).data;
     rain(camera,w,h,time,weather.rain);
     impacts=impacts.filter(drop=>time-drop.at<maxRippleAge*Math.sqrt(drop.scale));
