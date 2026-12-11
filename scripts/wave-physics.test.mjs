@@ -7,13 +7,31 @@ async function loadSource(entry) {
   return import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'));
 }
 
-const [waves,shore,ground,eye,flocking]=await Promise.all([
+const [waves,shore,ground,flocking,bird]=await Promise.all([
   loadSource('src/murmuration/wave-physics.ts'),
   loadSource('src/murmuration/shoreline.ts'),
   loadSource('src/murmuration/ground-surface.ts'),
-  loadSource('src/murmuration/eye.ts'),
   loadSource('src/murmuration/flock.ts'),
+  loadSource('src/murmuration/starling.ts'),
 ]);
+
+test('the starling rig alternates wingbeats with folds and keeps the two wings symmetric',()=>{
+  assert.equal(bird.starlingSpan(0)*2,.31);
+  assert.equal(bird.starlingSpan(1)*2,.4);
+  assert.ok(bird.wingCadence(Math.PI)>=9 && bird.wingCadence(Math.PI)<10);
+  const pose=new Float32Array(3);
+  const tip=bird.wingOutline[4],left=[0,0,0],right=[0,0,0],open=[0,0,0];
+  bird.poseWings(.22,1.5,pose,0);
+  assert.equal(pose[2],0);
+  bird.poseWings(1.53,2.8,pose,0);
+  assert.ok(pose[2]>.16);
+  bird.wingPosition(tip,...pose,1,right);
+  bird.wingPosition(tip,...pose,-1,left);
+  bird.wingPosition(tip,pose[0],pose[1],0,1,open);
+  assert.equal(left[0],-right[0]);
+  assert.equal(left[1],right[1]);
+  assert.ok(right[0]<open[0] && right[2]<open[2]);
+});
 
 test('a disturbance reaches nearby starlings before the far edge and then settles',()=>{
   const birds=flocking.createFlock(1340);
@@ -54,18 +72,6 @@ test('a group skims above open water and climbs back into the flock',()=>{
   for(let n=12*32;n<22*32;n++) birds.step(1/32);
   assert.equal(birds.flight,'murmuration');
   assert.ok(birds.positions.every((altitude,index)=>index%3!==1 || altitude>5));
-});
-
-test('the central interaction zone keeps a neutral view and the sides ease symmetrically',()=>{
-  assert.deepEqual(eye.eyeTarget(.42,-1),{center:true,yaw:0,pitch:0});
-  assert.deepEqual(eye.eyeTarget(-.42,1),{center:true,yaw:0,pitch:0});
-  const right=eye.eyeTarget(1,1);
-  const left=eye.eyeTarget(-1,1);
-  assert.ok(!right.center && !left.center);
-  assert.equal(right.yaw,-left.yaw);
-  assert.equal(right.pitch,left.pitch);
-  assert.ok(eye.eyeTarget(.43,1).yaw<right.yaw*.002);
-  assert.equal(eye.eyeTarget(2,2).pitch,right.pitch);
 });
 
 test('the opening faces water from dry ground and depth increases away from the waterline',()=>{
