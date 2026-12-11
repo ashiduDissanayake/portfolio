@@ -3,6 +3,7 @@ import { drawAtmosphere } from './atmosphere';
 import type { Conditions } from './conditions';
 import { canvasBirds, webGLBirds, type BirdView } from './bird-view';
 import { clamp, createFlock } from './flock';
+import { createFlightDirector } from './director';
 
 function surface() {
   const canvas=document.createElement('canvas');
@@ -17,7 +18,8 @@ export function mountMurmuration(section:HTMLElement,host:HTMLElement,initiallyM
   const land=surface(),falling=surface();
   let birdCanvas=surface();
   const gl=birdCanvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power'});
-  const flock=createFlock(gl?(compact?1380:2760):(compact?920:1760));
+  const flock=createFlock(gl?(compact?1380:2760):(compact?920:1760),compact?350:920);
+  const director=createFlightDirector();
   const environment=drawAtmosphere(land,falling,compact,initialWeather,flock,()=>{dirty=true;schedule();});
   if(!environment) return;
   const atmosphere=environment;
@@ -37,6 +39,9 @@ export function mountMurmuration(section:HTMLElement,host:HTMLElement,initiallyM
   let width=0,height=0,pixelRatio=0;
   let visible=false,moving=initiallyMoving,dirty=true,renderAt=0,stirCount=0,waterCount=0;
   let down:{x:number;y:number;id:number}|undefined;
+  let hover:{x:number;y:number;at:number;heard:boolean}|undefined;
+  let nextGlance=0;
+  host.dataset.birdCount=String(flock.total);
 
   function schedule() {
     if(!frame&&!document.hidden&&visible) frame=requestAnimationFrame(paint);
@@ -65,7 +70,7 @@ export function mountMurmuration(section:HTMLElement,host:HTMLElement,initiallyM
   function paint(now:number) {
     frame=0;
     if(!visible||document.hidden||signal.aborted) return;
-    const delta=last?clamp((now-last)/1000,0,.085):1/60;
+    const delta=last?clamp((now-last)/1000,0,.132):1/60;
     last=now;
     if(moving) {
       acc+=delta;
@@ -73,42 +78,65 @@ export function mountMurmuration(section:HTMLElement,host:HTMLElement,initiallyM
         const {breeze,gusts,windX,windZ}=atmosphere.weather;
         flock.step(1/32,windX*breeze,windZ*breeze,gusts);
         time+=1/32;
+        const cue=director.cue(time,!!flock.passage,gusts);
+        if(cue) flock.fly(cue);
         acc-=1/32;
       }
     }
     if(dirty||now>=renderAt) {
+      if(moving&&hover&&!hover.heard&&now-hover.at>=360&&now>=nextGlance) {
+        const target=nearestBird(hover.x,hover.y,29);
+        if(target) {
+          flock.acknowledge(flock.positions[target.index],flock.positions[target.index+1],flock.positions[target.index+2]);
+          hover.heard=true;
+          nextGlance=now+2700;
+          host.dataset.response='glance';
+        }
+      }
       flock.animate(time);
       atmosphere.draw(camera,time,now,moving);
       birds.paint(camera,atmosphere.weather.sun);
       host.dataset.renderer=birds.kind;
       host.dataset.flight=flock.flight;
+      host.dataset.passage=flock.passage?.pattern??'';
+      host.dataset.flightReason=flock.passage?.reason??'';
       renderAt=now+(compact?42:31);
       dirty=false;
     }
     if(moving) schedule();
   }
 
+  function nearestBird(x:number,y:number,range:number) {
+    let index=-1,squared=range*range;
+    const {positions,total}=flock;
+    for(let i=0;i<total;i++) {
+      probe.fromArray(positions,i*3).project(camera);
+      if(probe.z< -1||probe.z>1||Math.abs(probe.x)>1.04||Math.abs(probe.y)>1.04) continue;
+      const dx=width*(.5+probe.x*.5)-x,dy=height*(.5-probe.y*.5)-y,d=dx*dx+dy*dy;
+      if(d<squared) {squared=d;index=i*3;}
+    }
+    return index>=0?{index,squared}:undefined;
+  }
+
   function stir(x?:number,y?:number) {
     if(!moving||!host.dataset.renderer) return;
+    let bird=flock.center;
     if(x!==undefined&&y!==undefined) {
-      if(atmosphere.touchWater(camera,x,y,time)) {
+      const target=nearestBird(x,y,compact?46:39);
+      if((!target||target.squared>13*13)&&atmosphere.touchWater(camera,x,y,time)) {
         host.dataset.waterTouches=String(++waterCount);
         return;
       }
+      if(!target) return;
+      const {positions}=flock;
+      bird={x:positions[target.index],y:positions[target.index+1],z:positions[target.index+2]};
     }
-    let best=-1,nearest=Math.pow(Math.max(54,width*.095),2);
-    const {positions,total}=flock;
-    if(x!==undefined&&y!==undefined) {
-      for(let i=0;i<total;i++) {
-        probe.fromArray(positions,i*3).project(camera);
-        if(probe.z< -1||probe.z>1) continue;
-        const dx=width*(.5+probe.x*.5)-x,dy=height*(.5-probe.y*.5)-y,d=dx*dx+dy*dy;
-        if(d<nearest) {nearest=d;best=i*3;}
-      }
-    }
-    if(best>=0?flock.stir(positions[best],positions[best+1],positions[best+2]):flock.stir()) {
-      host.dataset.gestures=String(++stirCount);
-    }
+    if(!flock.canStir()) return;
+    const reply=director.tap(time,flock.densityAround(bird.x,bird.y,bird.z));
+    flock.stir(bird.x,bird.y,bird.z,reply);
+    if(hover) hover.heard=true;
+    host.dataset.response=reply;
+    host.dataset.gestures=String(++stirCount);
   }
 
   host.addEventListener('pointerdown',event=>{
@@ -124,7 +152,13 @@ export function mountMurmuration(section:HTMLElement,host:HTMLElement,initiallyM
     if(x>=0&&x<=width&&y>=0&&y<=height) stir(x,y);
   },{signal,passive:true});
   host.addEventListener('pointercancel',()=>{down=undefined;},{signal});
-  host.addEventListener('pointerleave',()=>{down=undefined;},{signal});
+  host.addEventListener('pointermove',event=>{
+    if(event.pointerType!=='mouse'||!moving) return;
+    const rect=host.getBoundingClientRect();
+    const x=event.clientX-rect.left,y=event.clientY-rect.top;
+    if(!hover||Math.hypot(x-hover.x,y-hover.y)>9) hover={x,y,at:performance.now(),heard:false};
+  },{signal,passive:true});
+  host.addEventListener('pointerleave',()=>{down=undefined;hover=undefined;},{signal});
   document.addEventListener('visibilitychange',()=>{last=0;schedule();},{signal});
   birdCanvas.addEventListener('webglcontextlost',event=>{
     event.preventDefault();
@@ -150,6 +184,7 @@ export function mountMurmuration(section:HTMLElement,host:HTMLElement,initiallyM
   return {
     setMotion(enabled:boolean) {
       moving=enabled;
+      if(!enabled) hover=undefined;
       last=0;
       dirty=true;
       schedule();

@@ -7,13 +7,49 @@ async function loadSource(entry) {
   return import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'));
 }
 
-const [waves,shore,ground,flocking,bird]=await Promise.all([
+const [waves,shore,ground,flocking,bird,directing]=await Promise.all([
   loadSource('src/murmuration/wave-physics.ts'),
   loadSource('src/murmuration/shoreline.ts'),
   loadSource('src/murmuration/ground-surface.ts'),
   loadSource('src/murmuration/flock.ts'),
   loadSource('src/murmuration/starling.ts'),
+  loadSource('src/murmuration/director.ts'),
 ]);
+
+test('flight choices can vary across visits and avoid immediately repeating a passive pass',()=>{
+  const quiet=directing.createFlightDirector(()=>.05);
+  const other=directing.createFlightDirector(()=>.95);
+  assert.equal(quiet.cue(1,false,0),undefined);
+  assert.equal(quiet.cue(4,false,0).pattern,'cross');
+  assert.equal(other.cue(4,false,0).pattern,'skim');
+  assert.equal(quiet.cue(35,true,0),undefined);
+  assert.equal(quiet.cue(35,false,0).pattern,'split');
+  assert.notEqual(other.cue(40,false,.9).pattern,'skim');
+});
+
+test('the flock chooses its reply by density and waits for the visitor to stop tapping',()=>{
+  const director=directing.createFlightDirector(()=>.5);
+  assert.equal(director.tap(1,.15),'ribbon');
+  assert.equal(director.tap(3,.75),'fan');
+  assert.equal(director.cue(6,false,0),undefined);
+  assert.equal(director.cue(7,true,0),undefined);
+  const reply=director.cue(7,false,0);
+  assert.equal(reply.reason,'return');
+  assert.equal(reply.pattern,'skim');
+  assert.equal(director.cue(7.5,false,0),undefined);
+});
+
+test('a tap winds down an opening pass so the next reply can start',()=>{
+  const birds=flocking.createFlock(300,100);
+  birds.fly({pattern:'split',reason:'arrival',direction:-1});
+  for(let n=0;n<64;n++) birds.step(1/32);
+  assert.equal(birds.passage.reason,'arrival');
+  assert.equal(birds.stir(),true);
+  for(let n=0;n<95;n++) birds.step(1/32);
+  assert.equal(birds.passage.reason,'arrival');
+  for(let n=0;n<10;n++) birds.step(1/32);
+  assert.equal(birds.passage,undefined);
+});
 
 test('the starling rig alternates wingbeats with folds and keeps the two wings symmetric',()=>{
   assert.equal(bird.starlingSpan(0)*2,.31);
@@ -58,17 +94,22 @@ test('a disturbance reaches nearby starlings before the far edge and then settle
 });
 
 test('a group skims above open water and climbs back into the flock',()=>{
-  const birds=flocking.createFlock(1340);
+  const main=1340;
+  const birds=flocking.createFlock(main,430);
+  assert.equal(birds.total,1770);
   assert.equal(birds.flight,'murmuration');
-  for(let n=0;n<12*32;n++) birds.step(1/32);
+  for(let n=0;n<6*32;n++) birds.step(1/32);
+  birds.fly({pattern:'skim',reason:'return',direction:1});
+  for(let n=6*32;n<12*32;n++) birds.step(1/32);
   assert.equal(birds.flight,'skimming');
   let low=0;
   for(let k=0;k<birds.positions.length;k+=3) {
     const [x,y,z]=birds.positions.subarray(k,k+3);
     assert.ok(y>shore.waterLevel);
+    if(k/3>=main) assert.ok(z<birds.center.z-14 && y>5);
     if(y<5 && shore.shoreDistance(x,z)>0) low++;
   }
-  assert.ok(low>90 && low<birds.total*.3);
+  assert.ok(low>70 && low<main*.3);
   for(let n=12*32;n<22*32;n++) birds.step(1/32);
   assert.equal(birds.flight,'murmuration');
   assert.ok(birds.positions.every((altitude,index)=>index%3!==1 || altitude>5));

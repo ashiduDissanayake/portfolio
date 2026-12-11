@@ -153,6 +153,7 @@ const bodyProfile:readonly BirdPoint[]=[
   [0,-.010,-.50],[0,-.077,-.34],[0,-.141,-.08],[0,-.120,.20],[0,.008,.44],
 ];
 const outerWing:readonly BirdPoint[]=[wingOutline[0],wingOutline[2],wingOutline[4],wingOutline[7],wingOutline[10]];
+const distantBody:readonly BirdPoint[]=[billTip,[.15,.020,.08],[0,-.008,-.54],[-.15,.020,.08]];
 const wingCoverts:readonly BirdPoint[]=[[.19,.048,.22],[.45,.033,.22],[.75,.002,-.065],[.50,.025,-.16],[.23,.047,-.20]];
 const billProfile=[bill[0],billTip,bill[2]];
 
@@ -201,7 +202,7 @@ export function canvasBirds(canvas: HTMLCanvasElement, flock: Flock): BirdView {
       g.clearRect(0,0,width,height);
       const focal=camera.projectionMatrix.elements[5]*height*.5;
       const m=camera.matrixWorldInverse.elements;
-      const {positions,velocity,poses,wings,total}=flock;
+      const {positions,velocity,poses,wings,total,nearCount}=flock;
       const dark=Math.max(0,Math.min(1,(-sun-2)/12));
       const paths=[new Path2D(),new Path2D(),new Path2D(),new Path2D()];
       const highlights=[new Path2D(),new Path2D()],bills=new Path2D();
@@ -232,14 +233,15 @@ export function canvasBirds(canvas: HTMLCanvasElement, flock: Flock): BirdView {
 
         const tone=poses[a+3]>.32?3:(i%5===0?1:i%5===3?2:0);
         const ink=paths[tone];
-        const outline=size>3.65?wingOutline:outerWing;
+        const distant=i>=nearCount;
+        const outline=!distant&&size>3.65?wingOutline:outerWing;
         const sine=wings[k],cosine=wings[k+1],fold=wings[k+2];
         wing(ink,outline,sine,cosine,fold,1);
         wing(ink,outline,sine,cosine,fold,-1);
-        shape(ink,bodyPlan);
-        if(size>2.2) shape(ink,bodyProfile);
-        if(size>3.0) shape(ink,tail);
-        if(size>5.4 && tone<3) {
+        shape(ink,distant?distantBody:bodyPlan);
+        if(!distant&&size>2.2) shape(ink,bodyProfile);
+        if(!distant&&size>3.0) shape(ink,tail);
+        if(!distant&&size>5.4&&tone<3) {
           const light=highlights[i%2];
           wing(light,wingCoverts,sine,cosine,fold,s>.04?-1:1);
           if(size>7.2) shape(bills,billProfile);

@@ -111,7 +111,7 @@ export function makeLake(compact:boolean,flock:Flock) {
     reflections.drawImage(ctx.canvas,0,0,ctx.canvas.width,ctx.canvas.height*scaledH,0,0,sx,sy);
     // Sample birds from below the plane. Their reflection shares the same
     // perturbed ray as the captured sky and far bank.
-    if(flock.flight!=='murmuration') reflectLowBirds(reflections,camera,flock,w,h,h*scaledH,light);
+    if(flock.passage?.pattern==='skim') reflectLowBirds(reflections,camera,flock,w,h,h*scaledH,light);
     const reflection=reflections.getImageData(0,0,sx,sy).data;
     rain(camera,w,h,time,weather.rain);
     impacts=impacts.filter(drop=>time-drop.at<maxRippleAge*Math.sqrt(drop.scale));
