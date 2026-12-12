@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import EntranceFilm from './EntranceFilm';
+import EntranceTunnel from './EntranceTunnel';
 import type { Conditions } from './murmuration/conditions';
 import type { mountMurmuration } from './murmuration/show';
 import {
-  acceptSwipe, acceptWheel, approachDuration, chooseEntrance, createEntranceInput,
-  entranceBeats, settleDuration, type EntranceBeat, type EntrancePlan,
+  acceptSwipe, acceptWheel, chooseEntrance, createEntranceInput, entranceBeats,
+  rushDuration, settleDuration, type EntranceBeat, type EntrancePlan,
 } from './murmuration/entrance-plan';
 import './murmuration-hero.css';
 import './entrance.css';
@@ -105,7 +106,7 @@ export default function MurmurationHero({moving,weather}:{moving:boolean;weather
     if(transition.phase==='settling') {
       timer=window.setTimeout(()=>change(null),settleDuration);
     } else if(transition.phase==='rush') {
-      timer=window.setTimeout(advance,Math.max(0,approachDuration-(performance.now()-transition.start)));
+      timer=window.setTimeout(advance,Math.max(0,rushDuration-(performance.now()-transition.start)));
     } else if(!transition.manual&&!transition.still) {
       const beat=entranceBeats.find(item=>item.id===transition.phase);
       if(beat) timer=window.setTimeout(advance,beat.duration);
@@ -236,8 +237,9 @@ export default function MurmurationHero({moving,weather}:{moving:boolean;weather
     {transition&&createPortal(
       <div ref={cover} className="entrance-cover" data-phase={transition.phase} data-chapter={transition.plan.intro.id}
         data-still={transition.still||undefined} aria-hidden={!filmOpen}
-        style={{'--rush-time':approachDuration+'ms','--settle-time':settleDuration+'ms'} as CSSProperties}>
+        style={{'--rush-time':rushDuration+'ms','--settle-time':settleDuration+'ms'} as CSSProperties}>
         <div className="entrance-wash" aria-hidden="true"/>
+        {transition.phase==='rush'&&<EntranceTunnel host={canvasHost.current} origin={transition.start} plan={transition.plan}/>}
         {transition.phase!=='rush'&&<section ref={dialog} className="entrance-dialog" role="dialog"
           aria-modal={filmOpen||undefined} aria-label="Portfolio introduction" tabIndex={-1}>
           <EntranceFilm key={beat} plan={transition.plan} beat={beat} still={transition.still}/>

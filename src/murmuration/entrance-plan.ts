@@ -1,4 +1,7 @@
 export const approachDuration=3350;
+export const tunnelStart=approachDuration-620;
+export const tunnelDuration=2600;
+export const rushDuration=tunnelStart+tunnelDuration;
 export const settleDuration=680;
 export const entranceBeats=[
   {id:'hello',duration:2100},
@@ -8,6 +11,22 @@ export const entranceBeats=[
 export type EntranceBeat=(typeof entranceBeats)[number]['id'];
 export type EntranceIntent='flock'|'water'|'watch';
 export type FlightRoute='arc'|'canopy'|'weave';
+
+function fade(value:number,start:number,end:number) {
+  const t=Math.max(0,Math.min(1,(value-start)/(end-start)));
+  return t*t*(3-2*t);
+}
+
+export function tunnelFrame(progress:number) {
+  const envelope=(start:number,hold:number,release:number,end:number)=>
+    fade(progress,start,hold)*(1-fade(progress,release,end));
+  return {
+    opacity:fade(progress,0,.15),
+    lake:envelope(.26,.32,.413,.49),
+    work:envelope(.53,.595,.694,.775),
+    bloom:fade(progress,.79,1),
+  };
+}
 
 const introductions=[
   {

@@ -55,6 +55,24 @@ test('successive swipes accumulate and must spend time near the lake before comm
   assert.ok(input.wheel(210,1700).progress<.3);
 });
 
+test('the tunnel overlaps the flyby, spaces the two memories, and ends in a single bloom',()=>{
+  assert.ok(entrance.tunnelStart<entrance.approachDuration);
+  assert.equal(entrance.rushDuration,entrance.tunnelStart+entrance.tunnelDuration);
+  assert.equal(entrance.tunnelFrame(0).opacity,0);
+  assert.equal(entrance.tunnelFrame(.37).lake,1);
+  assert.equal(entrance.tunnelFrame(.50).lake,0);
+  assert.equal(entrance.tunnelFrame(.64).work,1);
+  assert.equal(entrance.tunnelFrame(.79).work,0);
+  let bloom=0;
+  for(let i=0;i<=100;i++) {
+    const frame=entrance.tunnelFrame(i/100);
+    assert.equal(frame.lake*frame.work,0);
+    assert.ok(frame.bloom>=bloom);
+    bloom=frame.bloom;
+  }
+  assert.equal(bloom,1);
+});
+
 test('the opening matches a recent interaction and can vary on the next visit',()=>{
   const first=entrance.chooseEntrance('water',null,()=>.05);
   const another=entrance.chooseEntrance('water',first.intro.id,()=>.05);

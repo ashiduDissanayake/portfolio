@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { EntranceBeat, EntrancePlan } from './murmuration/entrance-plan';
-import { poseWings, wingOutline, wingPosition } from './murmuration/starling';
+import { makeSilhouette } from './murmuration/silhouette';
 
 type Props={plan:EntrancePlan;beat:EntranceBeat;still:boolean};
 
@@ -14,7 +14,7 @@ function FlockCut({direction,offset,climbing}:{direction:number;offset:number;cl
     canvas.width=width*pixels;
     canvas.height=height*pixels;
     g.scale(pixels,pixels);
-    const wings=new Float32Array(3),point=[0,0,0];
+    const silhouette=makeSilhouette();
     const length=980,start=performance.now();
     let frame=0;
 
@@ -31,25 +31,9 @@ function FlockCut({direction,offset,climbing}:{direction:number;offset:number;cl
         const x=width*(.5+direction*(p-.5)*1.22);
         const y=height*(.49+offset*.22+sideY*(p-.5)*.63+spread*.120*Math.sin(p*Math.PI));
         const size=(3.2+i%8*1.15+(i%7===0?13:0))*Math.sin(p*Math.PI);
-        poseWings(elapsed*.83,seed,wings,0);
-        g.save();
-        g.translate(x,y);
-        g.rotate(direction*(1.13-sideY*.58)+spread*.48);
-        g.scale(size,size);
         g.fillStyle='#263c32';
         g.globalAlpha=(.23+i%7*.064)*Math.sin(p*Math.PI);
-        g.beginPath();
-        for(const side of [-1,1]) {
-          g.moveTo(0,-.20);
-          for(const tip of wingOutline) {
-            wingPosition(tip,wings[0],wings[1],wings[2],side,point);
-            g.lineTo(point[0],-point[2]+point[1]*.46);
-          }
-          g.lineTo(0,.50);
-          g.closePath();
-        }
-        g.fill();
-        g.restore();
+        silhouette(g,x,y,size,direction*(1.13-sideY*.58)+spread*.48,elapsed*.83,seed);
       }
       frame=requestAnimationFrame(paint);
     }
