@@ -6,7 +6,7 @@ const turn=Math.PI*2;
 const warm='#dfc696';
 const paper='#fdfcf9';
 
-function lakeFrame(host:HTMLDivElement|null) {
+export function captureLakeFrame(host:HTMLDivElement|null) {
   const layers=host?.querySelectorAll<HTMLCanvasElement>('canvas');
   if(!layers?.length||!layers[0].width) return;
   const still=document.createElement('canvas');
@@ -21,48 +21,57 @@ function lakeFrame(host:HTMLDivElement|null) {
   return still;
 }
 
-function memory(
-  g:CanvasRenderingContext2D,source:HTMLCanvasElement|HTMLImageElement|undefined,
-  opacity:number,width:number,height:number,direction:number,poster:boolean,
-) {
-  if(opacity<=0||!source?.width||!source.height) return;
-  const cardWidth=Math.min(width*.73, height*1.06,650);
-  const cardHeight=cardWidth*(poster ? .64 : .56);
-  const x=(width-cardWidth)*.5+direction*width*.055*(poster?-1:1);
-  const y=(height-cardHeight)*.5+(poster ? .012 : -.055)*height;
-  const zoom=1+(1-opacity)*.045;
-  g.save();
-  g.translate(x+cardWidth*.5,y+cardHeight*.5);
-  g.rotate(direction*(poster ? .048 : -.043));
-  g.scale(zoom,zoom);
-  g.globalAlpha=opacity;
-  g.fillStyle=poster?'#cbc8b9':'#263c37';
-  g.fillRect(-cardWidth/2,-cardHeight/2,cardWidth,cardHeight);
+function softenMemory(source:HTMLCanvasElement|HTMLImageElement,poster=false) {
+  if(!source.width||!source.height) return;
+  const matte=document.createElement('canvas');
+  matte.width=900;
+  matte.height=590;
+  const {width,height}=matte;
+  const g=matte.getContext('2d');
+  if(!g) return;
   const fit=poster?Math.min:Math.max;
-  const scale=fit(cardWidth/source.width,cardHeight/source.height);
-  const imageWidth=source.width*scale,imageHeight=source.height*scale;
+  const scale=fit(width/source.width,height/source.height)*(poster ? .84 : 1);
+  const iw=source.width*scale,ih=source.height*scale;
+  g.drawImage(source,(width-iw)*.5,(height-ih)*.5,iw,ih);
+  g.globalCompositeOperation='destination-in';
+  g.setTransform(width*.5,.04*height,.10*width,height*.5,width*.49,height*.49);
+  const mask=g.createRadialGradient(0,0,poster ? .58 : .26,0,0,1);
+  mask.addColorStop(0,'#fff');
+  mask.addColorStop(.64,'#fffe');
+  mask.addColorStop(1,'#fff0');
+  g.fillStyle=mask;
+  g.fillRect(-1.3,-1.3,2.6,2.6);
+  return matte;
+}
+
+function memory(
+  g:CanvasRenderingContext2D,source:HTMLCanvasElement|undefined,
+  opacity:number,width:number,height:number,direction:number,poster=false,
+) {
+  if(opacity<=0||!source) return;
+  const span=Math.min(width*(poster ? .98 : 1.12),height*1.42);
+  const vertical=span*source.height/source.width;
   g.save();
-  g.beginPath();
-  g.rect(-cardWidth/2,-cardHeight/2,cardWidth,cardHeight);
-  g.clip();
-  g.drawImage(source,-imageWidth/2,-imageHeight/2,imageWidth,imageHeight);
-  g.restore();
-  g.strokeStyle='#f5eed18c';
-  g.lineWidth=1;
-  g.strokeRect(-cardWidth/2,-cardHeight/2,cardWidth,cardHeight);
+  g.translate(width*(.5+direction*.054*(poster?-1:1)),height*(poster ? .51 : .465));
+  g.rotate(direction*(poster ? .024 : -.064));
+  g.scale(1+opacity*.09,1+opacity*.09);
+  g.globalAlpha=opacity;
+  g.drawImage(source,-span*.5,-vertical*.5,span,vertical);
   g.restore();
 }
 
-export default function EntranceTunnel({plan,host,origin}:{
-  plan:EntrancePlan;host:HTMLDivElement|null;origin:number;
+export default function EntranceTunnel({plan,landscape,origin}:{
+  plan:EntrancePlan;landscape:HTMLCanvasElement|undefined;origin:number;
 }) {
   const surface=useRef<HTMLCanvasElement>(null);
   useEffect(()=>{
     const canvas=surface.current;
     const g=canvas?.getContext('2d');
     if(!canvas||!g) return;
-    const lake=lakeFrame(host);
+    const lake=landscape&&softenMemory(landscape);
+    let project:HTMLCanvasElement|undefined;
     const poster=new Image();
+    poster.onload=()=>{project=softenMemory(poster,true);};
     poster.src='/media/hydrapath-poster.webp';
     const silhouette=makeSilhouette();
     const count=canvas.clientWidth<680?78:132;
@@ -95,9 +104,8 @@ export default function EntranceTunnel({plan,host,origin}:{
       const cy=height*(.475+.045*Math.sin(3.2*p));
       const radius=Math.min(width,height);
       const depthTravel=p*(.87+p*1.82);
-      const workReady=poster.complete&&poster.naturalWidth>0;
       canvas.style.opacity=String(timing.opacity);
-      canvas.dataset.memory=timing.lake>0&&lake?'lake':timing.work>0&&workReady?'hydrapath':'';
+      canvas.dataset.memory=timing.lake>0&&lake?'lake':timing.work>0&&project?'hydrapath':'';
       g.setTransform(pixels,0,0,pixels,0,0);
       const background=g.createRadialGradient(cx,cy,0,cx,cy,Math.max(width,height)*.68);
       background.addColorStop(0,'#576a60');
@@ -106,6 +114,20 @@ export default function EntranceTunnel({plan,host,origin}:{
       background.addColorStop(1,'#0d1d1f');
       g.fillStyle=background;
       g.fillRect(0,0,width,height);
+      for(let section=0;section<6;section++) {
+        const depth=(1+section/6-depthTravel*.63%1)%1;
+        const arc=radius/(1.05+depth*6.3);
+        const angle=(p*3.8-section*.69)*direction;
+        g.beginPath();
+        g.ellipse(cx,cy,arc*1.37,arc,.42*direction,angle,angle+4.15);
+        g.strokeStyle=section%3===0?warm:'#a7bb9f';
+        g.globalAlpha=.20*Math.sin(depth*Math.PI);
+        g.lineWidth=1.2+(1-depth)*1.45;
+        g.stroke();
+      }
+      g.globalAlpha=1;
+      memory(g,lake,timing.lake,width,height,direction);
+      memory(g,project,timing.work,width,height,direction,true);
       for(const bird of birds) {
         const depth=(2+bird.depth-depthTravel%1)%1;
         const angle=bird.angle+(p*3.35-depth*2.15)*direction;
@@ -128,8 +150,6 @@ export default function EntranceTunnel({plan,host,origin}:{
         silhouette(g,x,y,size,angle+direction*.76+bird.roll,p*2.2,bird.seed);
       }
       g.globalAlpha=1;
-      memory(g,lake,timing.lake,width,height,direction,false);
-      if(workReady) memory(g,poster,timing.work,width,height,direction,true);
       if(timing.bloom>0) {
         g.globalAlpha=timing.bloom;
         const light=g.createRadialGradient(cx,cy,0,cx,cy,radius*.84);
@@ -145,8 +165,9 @@ export default function EntranceTunnel({plan,host,origin}:{
     return ()=>{
       window.clearTimeout(launch);
       cancelAnimationFrame(frame);
+      poster.onload=null;
     };
-  },[host,origin,plan]);
+  },[landscape,origin,plan]);
 
   return <canvas className="entrance-tunnel" ref={surface} aria-hidden="true"/>;
 }

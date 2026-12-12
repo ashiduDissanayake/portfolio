@@ -2,7 +2,15 @@ import { useEffect, useRef } from 'react';
 import type { EntranceBeat, EntrancePlan } from './murmuration/entrance-plan';
 import { makeSilhouette } from './murmuration/silhouette';
 
-type Props={plan:EntrancePlan;beat:EntranceBeat;still:boolean};
+type Props={plan:EntrancePlan;beat:EntranceBeat;still:boolean;landscape:HTMLCanvasElement|undefined};
+
+function LandscapeStrip({landscape}:{landscape:HTMLCanvasElement}) {
+  const surface=useRef<HTMLCanvasElement>(null);
+  useEffect(()=>{
+    surface.current?.getContext('2d')?.drawImage(landscape,0,0);
+  },[landscape]);
+  return <canvas className="entrance-landscape" ref={surface} width={landscape.width} height={landscape.height} aria-hidden="true"/>;
+}
 
 function FlockCut({direction,offset,climbing}:{direction:number;offset:number;climbing:boolean}) {
   const surface=useRef<HTMLCanvasElement>(null);
@@ -44,7 +52,7 @@ function FlockCut({direction,offset,climbing}:{direction:number;offset:number;cl
   return <canvas ref={surface} className="entrance-cut" aria-hidden="true"/>;
 }
 
-export default function EntranceFilm({plan,beat,still}:Props) {
+export default function EntranceFilm({plan,beat,still,landscape}:Props) {
   const {intro,direction,offset}=plan;
   if(still||beat==='hello') return <div className="entrance-frame entrance-hello" data-frame="hello">
     <div className="entrance-name">
@@ -61,10 +69,18 @@ export default function EntranceFilm({plan,beat,still}:Props) {
   return <>
     {beat==='profile'?<div className="entrance-frame entrance-profile" data-frame="profile">
       <h2>{intro.headline}</h2>
-      <div className="entrance-detail"><p>{intro.description}</p><p>{intro.detail}</p></div>
-    </div>:<div className="entrance-frame entrance-welcome" data-frame="welcome">
-      <h2><span>Welcome to</span><em>my portfolio.</em></h2>
-    </div>}
+      <div className="entrance-detail">
+        <p>{intro.description}</p><p>{intro.detail}</p>
+        {intro.id==='field'&&<figure className="entrance-project">
+          <img src="/media/hydrapath-poster.webp" width="1150" height="653" alt="HydraPath’s research poster on road accessibility during floods"/>
+        </figure>}
+      </div>
+    </div>:<>
+      {landscape&&<LandscapeStrip landscape={landscape}/>}
+      <div className="entrance-frame entrance-welcome" data-frame="welcome" data-landscape={!!landscape||undefined}>
+        <h2><span>Welcome to</span><em>my portfolio.</em></h2>
+      </div>
+    </>}
     <FlockCut direction={beat==='profile'?direction:-direction} offset={offset} climbing={beat==='welcome'}/>
   </>;
 }

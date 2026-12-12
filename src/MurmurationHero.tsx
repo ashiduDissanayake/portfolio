@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import EntranceFilm from './EntranceFilm';
-import EntranceTunnel from './EntranceTunnel';
+import EntranceTunnel, { captureLakeFrame } from './EntranceTunnel';
 import type { Conditions } from './murmuration/conditions';
 import type { mountMurmuration } from './murmuration/show';
 import {
@@ -25,6 +25,7 @@ const previousChapter='portfolio.entrance.chapter';
 export default function MurmurationHero({moving,weather}:{moving:boolean;weather:Conditions}) {
   const section=useRef<HTMLElement>(null);
   const canvasHost=useRef<HTMLDivElement>(null);
+  const landscape=useRef<HTMLCanvasElement|undefined>(undefined);
   const scene=useRef<ReturnType<typeof mountMurmuration>>(undefined);
   const current=useRef({moving,weather});
   const staged=useRef<{plan:EntrancePlan;progress:number}|null>(null);
@@ -46,6 +47,7 @@ export default function MurmurationHero({moving,weather}:{moving:boolean;weather
     const hero=section.current;
     scene.current?.endEntrance();
     done.current=true;
+    if(running.phase==='rush'||running.still) landscape.current=undefined;
     change(running.phase!=='rush'&&!running.still?{...running,phase:'settling',exitBeat:running.phase}:null);
     document.documentElement.classList.remove('entrance-locked');
     if(hero) window.scrollTo({top:window.scrollY+hero.getBoundingClientRect().bottom,behavior:'instant'});
@@ -81,6 +83,7 @@ export default function MurmurationHero({moving,weather}:{moving:boolean;weather
     staged.current=null;
     try {sessionStorage.setItem(previousChapter,plan.intro.id);} catch { /* Use this choice for the current visit. */ }
     const still=!current.current.moving;
+    landscape.current=still?undefined:captureLakeFrame(canvasHost.current);
     const running:Transition={phase:still?'hello':'rush',plan,still,manual,start:performance.now()};
     document.documentElement.classList.add('entrance-locked');
     window.scrollTo({top:0,behavior:'instant'});
@@ -104,7 +107,10 @@ export default function MurmurationHero({moving,weather}:{moving:boolean;weather
     if(!transition) return;
     let timer:number|undefined;
     if(transition.phase==='settling') {
-      timer=window.setTimeout(()=>change(null),settleDuration);
+      timer=window.setTimeout(()=>{
+        landscape.current=undefined;
+        change(null);
+      },settleDuration);
     } else if(transition.phase==='rush') {
       timer=window.setTimeout(advance,Math.max(0,rushDuration-(performance.now()-transition.start)));
     } else if(!transition.manual&&!transition.still) {
@@ -239,10 +245,10 @@ export default function MurmurationHero({moving,weather}:{moving:boolean;weather
         data-still={transition.still||undefined} aria-hidden={!filmOpen}
         style={{'--rush-time':rushDuration+'ms','--settle-time':settleDuration+'ms'} as CSSProperties}>
         <div className="entrance-wash" aria-hidden="true"/>
-        {transition.phase==='rush'&&<EntranceTunnel host={canvasHost.current} origin={transition.start} plan={transition.plan}/>}
-        {transition.phase!=='rush'&&<section ref={dialog} className="entrance-dialog" role="dialog"
+        {transition.phase==='rush'&&<EntranceTunnel landscape={landscape.current} origin={transition.start} plan={transition.plan}/>}
+        {transition.phase!=='rush'&&<section ref={dialog} className="entrance-dialog" role="dialog" data-beat={beat}
           aria-modal={filmOpen||undefined} aria-label="Portfolio introduction" tabIndex={-1}>
-          <EntranceFilm key={beat} plan={transition.plan} beat={beat} still={transition.still}/>
+          <EntranceFilm key={beat} plan={transition.plan} beat={beat} still={transition.still} landscape={landscape.current}/>
           {filmOpen&&<button className="entrance-continue" type="button" ref={continueButton}
             onClick={transition.manual&&!transition.still?advance:finish}>
             {transition.still||transition.manual&&beat==='welcome'?'Enter portfolio':transition.manual?'Continue':'Skip introduction'}
