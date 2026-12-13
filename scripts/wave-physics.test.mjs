@@ -55,25 +55,20 @@ test('successive swipes accumulate and must spend time near the lake before comm
   assert.ok(input.wheel(210,1700).progress<.3);
 });
 
-test('the flight carries through both memories into the title reveal',()=>{
-  assert.ok(entrance.tunnelStart<entrance.approachDuration);
-  assert.equal(entrance.rushDuration,entrance.tunnelStart+entrance.tunnelDuration);
-  assert.equal(entrance.tunnelFrame(0).opacity,0);
-  assert.equal(entrance.tunnelFrame(.26).lake,1);
-  const overlap=entrance.tunnelFrame(.40);
-  assert.ok(overlap.lake>0&&overlap.work>0);
-  assert.equal(entrance.tunnelFrame(.56).work,1);
-  const title=(entrance.tunnelDuration-entrance.titleOverlap)/entrance.tunnelDuration;
-  assert.equal(entrance.tunnelFrame(title).work,0);
-  assert.ok(entrance.tunnelFrame(title).paper>0);
-  let paper=0,travel=0;
+test('the reflection carries the lake into a continuous dawn and title reveal',()=>{
+  assert.ok(entrance.dreamStart<entrance.approachDuration);
+  assert.equal(entrance.rushDuration,entrance.dreamStart+entrance.dreamDuration);
+  assert.equal(entrance.dreamFrame(0).opacity,0);
+  assert.ok(entrance.dreamFrame(.29).reflection>0);
+  const title=(entrance.dreamDuration-entrance.titleOverlap)/entrance.dreamDuration;
+  assert.ok(entrance.dreamFrame(title).paper>0);
+  let last=entrance.dreamFrame(0);
   for(let i=0;i<=100;i++) {
-    const frame=entrance.tunnelFrame(i/100);
-    assert.ok(frame.paper>=paper&&frame.travel>=travel);
-    paper=frame.paper;
-    travel=frame.travel;
+    const frame=entrance.dreamFrame(i/100);
+    for(const key of Object.keys(frame)) assert.ok(frame[key]>=last[key]);
+    last=frame;
   }
-  assert.equal(paper,1);
+  assert.equal(last.paper,1);
 });
 
 test('the opening matches a recent interaction and can vary on the next visit',()=>{
@@ -85,33 +80,44 @@ test('the opening matches a recent interaction and can vary on the next visit',(
   assert.equal(entrance.chooseEntrance('watch',null,()=>.04).intro.route,'canopy');
 });
 
-test('the entrance rush passes the fixed viewpoint and restores the ambient flight',()=>{
+test('a scroll pause holds approach distance while the same flock keeps flying',()=>{
   const flock=flocking.createFlock(900,300);
-  const eye={x:-4.8,y:1.52,z:59};
+  const view=approach.createFlightView(flock);
+  const plan=entrance.chooseEntrance('flock',null,()=>.05);
   const initial=flock.positions.slice(), headings=flock.velocity.slice(), poses=flock.poses.slice();
-  const flyby=approach.createApproach(flock,eye,entrance.chooseEntrance('flock',null,()=>.05));
-  const countBeyond=z=>flock.positions.filter((value,index)=>index%3===2&&value>z).length;
-  flyby.preview(.4);
-  const firstApproach=countBeyond(-10);
-  assert.ok(firstApproach>0);
-  flyby.preview(.94);
-  const held=flock.positions.slice(),leadCount=countBeyond(eye.z-20);
-  assert.ok(leadCount>30);
-  assert.equal(countBeyond(eye.z),0);
-  flyby.preview(.94);
-  assert.deepEqual(flock.positions,held);
-  const rush=flyby.commit();
-  rush(0);
-  assert.deepEqual(flock.positions,held);
-  rush(.69);
-  assert.ok(countBeyond(eye.z-10)-countBeyond(eye.z-3)>60);
-  rush(1);
-  assert.ok(countBeyond(eye.z)>leadCount*2);
-  assert.deepEqual(eye,{x:-4.8,y:1.52,z:59});
-  flyby.restore();
+  let distance=0;
+  for(let i=0;i<118;i++) {
+    const reached=approach.followDistance(distance,.84,1/60);
+    assert.ok(reached>=distance&&reached<=.84);
+    distance=reached;
+  }
+  assert.equal(distance,.84);
+  approach.paintFlightView(flock,view,distance,0,plan);
   assert.deepEqual(flock.positions,initial);
   assert.deepEqual(flock.velocity,headings);
   assert.deepEqual(flock.poses,poses);
+  const held=view.positions.slice();
+  for(let i=0;i<12;i++) flock.step(1/32);
+  approach.paintFlightView(flock,view,distance,0,plan);
+  assert.notDeepEqual(view.positions,held);
+  assert.notDeepEqual(flock.positions,initial);
+  assert.equal(approach.followDistance(distance,.84,1/60),distance);
+});
+
+test('the crossing banks the whole flock over open water and keeps it in front of the camera',()=>{
+  const flock=flocking.createFlock(900,300);
+  const view=approach.createFlightView(flock);
+  const plan=entrance.chooseEntrance('flock',null,()=>.68);
+  approach.paintFlightView(flock,view,1,0,plan);
+  const before=view.positions.slice();
+  approach.paintFlightView(flock,view,1,1,plan);
+  let sideways=0;
+  for(let i=0;i<flock.nearCount*3;i+=3) {
+    assert.ok(view.positions[i+1]>shore.waterLevel);
+    assert.ok(view.positions[i+2]<35);
+    sideways+=(view.positions[i]-before[i])*plan.direction;
+  }
+  assert.ok(sideways/flock.nearCount>8);
 });
 
 test('flight choices can vary across visits and avoid immediately repeating a passive pass',()=>{

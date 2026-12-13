@@ -36,7 +36,7 @@ export function hitLake(camera:PerspectiveCamera,w:number,h:number,screenX:numbe
 }
 
 function reflectLowBirds(ctx:CanvasRenderingContext2D,camera:PerspectiveCamera,flock:Flock,
-  w:number,h:number,cutoff:number,light:number) {
+  w:number,h:number,cutoff:number,light:number,dream:number) {
   const {positions,velocity,poses,wings,total}=flock;
   const m=camera.matrixWorld.elements,focal=camera.projectionMatrix.elements[5]*h*.5;
   const eyeY=2*waterLevel-camera.position.y;
@@ -46,7 +46,7 @@ function reflectLowBirds(ctx:CanvasRenderingContext2D,camera:PerspectiveCamera,f
   ctx.beginPath();
   for(let i=0;i<total;i++) {
     const k=i*3,p=i*4,altitude=positions[k+1]-waterLevel;
-    if(altitude<=.1||altitude>6.6) continue;
+    if(altitude<=.1||altitude>6.6+dream*17) continue;
     const dx=positions[k]-camera.position.x,dy=positions[k+1]-eyeY,dz=positions[k+2]-camera.position.z;
     const depth=-(m[8]*dx+m[9]*dy+m[10]*dz);
     if(depth<3) continue;
@@ -93,7 +93,7 @@ export function makeLake(compact:boolean,flock:Flock) {
   }
 
   function draw(ctx:CanvasRenderingContext2D,camera:PerspectiveCamera,w:number,h:number,time:number,
-    weather:Conditions,light:number,warm:number,horizon:number,landDepth:(x:number,y:number)=>number) {
+    weather:Conditions,light:number,warm:number,horizon:number,landDepth:(x:number,y:number)=>number,dream:number) {
     const margin=h*.035;
     const start=Math.max(0,Math.floor(horizon-margin));
     const region=h-start;
@@ -111,7 +111,12 @@ export function makeLake(compact:boolean,flock:Flock) {
     reflections.drawImage(ctx.canvas,0,0,ctx.canvas.width,ctx.canvas.height*scaledH,0,0,sx,sy);
     // Sample birds from below the plane. Their reflection shares the same
     // perturbed ray as the captured sky and far bank.
-    if(flock.passage?.pattern==='skim') reflectLowBirds(reflections,camera,flock,w,h,h*scaledH,light);
+    if(flock.passage?.pattern==='skim'||dream>.03) {
+      reflections.save();
+      reflections.globalAlpha=flock.passage?.pattern==='skim'?1:smooth(.03,.65,dream)*.84;
+      reflectLowBirds(reflections,camera,flock,w,h,h*scaledH,light,dream);
+      reflections.restore();
+    }
     const reflection=reflections.getImageData(0,0,sx,sy).data;
     rain(camera,w,h,time,weather.rain);
     impacts=impacts.filter(drop=>time-drop.at<maxRippleAge*Math.sqrt(drop.scale));

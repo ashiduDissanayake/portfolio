@@ -1,8 +1,10 @@
-export const approachDuration=3350;
-export const tunnelStart=approachDuration-1080;
-export const tunnelDuration=3260;
-export const rushDuration=tunnelStart+tunnelDuration;
-export const titleOverlap=540;
+export const approachDuration=4580;
+export const dreamStart=1260;
+export const dreamDuration=4260;
+const reflectionCover=.31;
+export const dreamCoverTime=dreamStart+dreamDuration*reflectionCover;
+export const rushDuration=dreamStart+dreamDuration;
+export const titleOverlap=650;
 export const settleDuration=680;
 export const entranceBeats=[
   {id:'hello',duration:1270},
@@ -18,15 +20,12 @@ export function ramp(value:number,start:number,end:number) {
   return t*t*(3-2*t);
 }
 
-export function tunnelFrame(progress:number) {
-  const envelope=(start:number,hold:number,release:number,end:number)=>
-    ramp(progress,start,hold)*(1-ramp(progress,release,end));
+export function dreamFrame(progress:number) {
   return {
-    opacity:ramp(progress,0,.21),
-    lake:envelope(.10,.21,.32,.43),
-    work:envelope(.37,.51,.65,.79),
+    opacity:ramp(progress,0,reflectionCover),
+    reflection:ramp(progress,.10,.71),
+    dawn:ramp(progress,.35,.88),
     paper:ramp(progress,.73,1),
-    travel:progress*(.38+progress*(2.44-progress*.78)),
   };
 }
 

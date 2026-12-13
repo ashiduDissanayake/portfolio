@@ -22,7 +22,7 @@ html.entrance-locked {overflow:hidden;overscroll-behavior:none}
   0%,86% {opacity:0}
   100% {opacity:1}
 }
-.entrance-tunnel {position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
+.entrance-dream {position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
 .entrance-cover[data-phase=settling] {
   pointer-events:none;animation:entrance-settle var(--settle-time) ease-in-out both;
 }
@@ -103,5 +103,5 @@ html.entrance-locked {overflow:hidden;overscroll-behavior:none}
 }
 @media (prefers-reduced-motion:reduce) {
   .entrance-cover,.entrance-dialog,.entrance-detail,.entrance-welcome {animation:none!important}
-  .entrance-tunnel {display:none}
+  .entrance-dream {display:none}
 }

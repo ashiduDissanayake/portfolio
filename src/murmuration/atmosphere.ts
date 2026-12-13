@@ -80,7 +80,7 @@ export function drawAtmosphere(canvas:HTMLCanvasElement,weatherLayer:HTMLCanvasE
 
   function setWeather(value:Conditions) { wanted=value; }
 
-  function draw(camera:PerspectiveCamera,time:number,now:number,moving:boolean) {
+  function draw(camera:PerspectiveCamera,time:number,now:number,moving:boolean,dream=0) {
     const delta=last ? clamp((now-last)*.001,0,.13) : 1/30;
     last=now;
     const transition=moving?1-Math.exp(-delta*1.85):1;
@@ -95,9 +95,9 @@ export function drawAtmosphere(canvas:HTMLCanvasElement,weatherLayer:HTMLCanvasE
     const golden=(1-ease(clamp(Math.abs(weather.sun-2)/20)))*(1-dark)*(1-stress*.78);
     const heat=clamp((weather.temperature-18)/16);
     const haze=clamp((weather.humidity-.46)*.74+weather.rain*.32+heat*.07);
-    const paletteTop=blend(blend([12,22,42],[66+heat*12,114,153],daylight),[75,93,104],stress*daylight);
-    const paletteLow=blend(blend([53,66,82],[178,196,195],daylight),[169,157,146],golden*.43);
-    const horizonColor=blend(blend(blend([46,65,81],[211,213,182],daylight),[239,152,86],golden*.81),[127,149,151],stress*.65);
+    const paletteTop=blend(blend(blend([12,22,42],[66+heat*12,114,153],daylight),[75,93,104],stress*daylight),[84,111,120],dream*.43);
+    const paletteLow=blend(blend(blend([53,66,82],[178,196,195],daylight),[169,157,146],golden*.43),[159,173,163],dream*.61);
+    const horizonColor=blend(blend(blend(blend([46,65,81],[211,213,182],daylight),[239,152,86],golden*.81),[127,149,151],stress*.65),[225,206,173],dream*.65);
     far.set(camera.position.x,0,camera.position.z-390).project(camera);
     const horizon=height*clamp(.5-far.y*.5,.51,.85);
     const skyKey=[Math.round(horizon/3),...paletteTop.map(Math.round),...horizonColor.map(Math.round)].join();
@@ -147,13 +147,13 @@ export function drawAtmosphere(canvas:HTMLCanvasElement,weatherLayer:HTMLCanvasE
     ctx.globalAlpha=1;
 
     terrain.render(ctx,camera,width,height,time,weather,daylight,golden,haze,()=>{
-      lake.draw(ctx,camera,width,height,time,weather,daylight,golden,horizon,terrain.depth);
+      lake.draw(ctx,camera,width,height,time,weather,daylight,golden,horizon,terrain.depth,dream);
     });
     const mist=ctx.createLinearGradient(0,horizon-height*.12,0,horizon+height*.25);
     const veil=[...horizonColor] as Color;
     mist.addColorStop(0,color(veil,0));
-    mist.addColorStop(.31,color(veil,.07+haze*.23));
-    mist.addColorStop(.58,color(veil,.04+haze*.12));
+    mist.addColorStop(.31,color(veil,.07+haze*.23+dream*.25));
+    mist.addColorStop(.58,color(veil,.04+haze*.12+dream*.17));
     mist.addColorStop(1,color(veil,0));
     ctx.fillStyle=mist;ctx.fillRect(0,horizon-height*.12,width,height*.37);
 

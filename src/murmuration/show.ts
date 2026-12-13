@@ -4,8 +4,8 @@ import type { Conditions } from './conditions';
 import { canvasBirds, webGLBirds, type BirdView } from './bird-view';
 import { clamp, createFlock } from './flock';
 import { createFlightDirector } from './director';
-import { approachDuration, type EntrancePlan } from './entrance-plan';
-import { createApproach } from './approach';
+import { approachDuration, ramp, type EntrancePlan } from './entrance-plan';
+import { createFlightView, followDistance, paintFlightView } from './approach';
 
 function surface() {
   const canvas=document.createElement('canvas');
@@ -21,32 +21,30 @@ export function mountMurmuration(section:HTMLElement,host:HTMLElement,initiallyM
   let birdCanvas=surface();
   const gl=birdCanvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power'});
   const flock=createFlock(gl?(compact?1380:2760):(compact?920:1760),compact?350:920);
+  const view=createFlightView(flock);
   const director=createFlightDirector();
-  const environment=drawAtmosphere(land,falling,compact,initialWeather,flock,()=>{dirty=true;schedule();});
+  const environment=drawAtmosphere(land,falling,compact,initialWeather,view,()=>{dirty=true;schedule();});
   if(!environment) return;
   const atmosphere=environment;
   let birds:BirdView;
   if(gl) {
-    try { birds=webGLBirds(birdCanvas,flock,gl); }
+    try { birds=webGLBirds(birdCanvas,view,gl); }
     catch {
       birdCanvas=surface();
-      birds=canvasBirds(birdCanvas,flock);
+      birds=canvasBirds(birdCanvas,view);
     }
-  } else birds=canvasBirds(birdCanvas,flock);
+  } else birds=canvasBirds(birdCanvas,view);
   host.replaceChildren(land,birdCanvas,falling);
 
   const camera=new PerspectiveCamera(40,1,.15,450);
   const target=new Vector3(),probe=new Vector3();
   let frame=0,last=0,acc=0,time=0;
   let width=0,height=0,pixelRatio=0;
-  let visible=false,moving=initiallyMoving,dirty=true,renderAt=0,stirCount=0,waterCount=0;
+  let visible=false,moving=initiallyMoving,dirty=true,renderAt=0,landAt=0,stirCount=0,waterCount=0;
   let down:{x:number;y:number;id:number}|undefined;
   let hover:{x:number;y:number;at:number;heard:boolean}|undefined;
   let nextGlance=0;
-  let approach:{
-    flight:ReturnType<typeof createApproach>;target:number;shown:number;started:number;
-    rush?:{start:number;draw:(progress:number)=>void};
-  }|undefined;
+  let approach:{plan:EntrancePlan;target:number;shown:number;start?:number}|undefined;
   host.dataset.birdCount=String(flock.total);
 
   function schedule() {
@@ -76,18 +74,19 @@ export function mountMurmuration(section:HTMLElement,host:HTMLElement,initiallyM
   function paint(now:number) {
     frame=0;
     if(!visible||document.hidden||signal.aborted) return;
-    const delta=last?clamp((now-last)/1000,0,.132):1/60;
+    const delta=last?clamp((now-last)/1000,0,.068):1/60;
     last=now;
-    if(moving&&!approach) {
+    if(moving) {
       acc+=delta;
       while(acc>=1/32) {
         const {breeze,gusts,windX,windZ}=atmosphere.weather;
         flock.step(1/32,windX*breeze,windZ*breeze,gusts);
         time+=1/32;
-        const cue=director.cue(time,!!flock.passage,gusts);
+        const cue=!approach&&director.cue(time,!!flock.passage,gusts);
         if(cue) flock.fly(cue);
         acc-=1/32;
       }
+      if(approach) approach.shown=followDistance(approach.shown,approach.target,delta);
     }
     if(dirty||now>=renderAt) {
       if(moving&&!approach&&hover&&!hover.heard&&now-hover.at>=360&&now>=nextGlance) {
@@ -99,16 +98,18 @@ export function mountMurmuration(section:HTMLElement,host:HTMLElement,initiallyM
           host.dataset.response='glance';
         }
       }
-      if(approach?.rush) {
-        approach.rush.draw(clamp((now-approach.rush.start)/approachDuration));
-      } else if(approach&&approach.shown!==approach.target) {
-        const remaining=approach.target-approach.shown;
-        approach.shown=Math.abs(remaining)<.0008?approach.target:approach.shown+remaining*(1-Math.exp(-delta*12));
-        approach.flight.preview(approach.shown);
-        host.dataset.entranceProgress=approach.shown.toFixed(3);
+      const crossing=approach?.start===undefined?0:ramp(now-approach.start,0,approachDuration);
+      if(approach) host.dataset.entranceProgress=approach.shown.toFixed(3);
+      flock.animate(time);
+      paintFlightView(flock,view,approach?.shown??0,crossing,approach?.plan,compact);
+      if(dirty||now>=landAt) {
+        const started=performance.now();
+        atmosphere.draw(camera,time,now,moving,crossing);
+        const cost=performance.now()-started;
+        // Water shading can dominate a software frame. Leave time for the
+        // birds and wheel input between reflection updates on slower devices.
+        landAt=now+clamp(cost*2.45,compact?54:45,150);
       }
-      flock.animate(time+(approach?Math.max(0,now-approach.started)*.001:0));
-      atmosphere.draw(camera,time,now,moving);
       birds.paint(camera,atmosphere.weather.sun);
       host.dataset.renderer=birds.kind;
       host.dataset.flight=flock.flight;
@@ -179,7 +180,7 @@ export function mountMurmuration(section:HTMLElement,host:HTMLElement,initiallyM
     birds.dispose();
     const previous=birdCanvas;
     birdCanvas=surface();
-    birds=canvasBirds(birdCanvas,flock);
+    birds=canvasBirds(birdCanvas,view);
     host.replaceChild(birdCanvas,previous);
     measure(true);
   },{once:true,signal});
@@ -198,7 +199,7 @@ export function mountMurmuration(section:HTMLElement,host:HTMLElement,initiallyM
   function approachFor(plan:EntrancePlan) {
     if(!approach) {
       hover=undefined;
-      approach={flight:createApproach(flock,camera.position,plan),target:0,shown:0,started:performance.now()};
+      approach={plan,target:0,shown:0};
     }
     return approach;
   }
@@ -220,19 +221,18 @@ export function mountMurmuration(section:HTMLElement,host:HTMLElement,initiallyM
       if(!moving) return;
       const current=approachFor(plan);
       current.target=progress;
-      dirty=true;
       schedule();
     },
     beginEntrance(plan:EntrancePlan,start:number) {
-      if(!moving||approach?.rush) return;
+      if(!moving||approach?.start!==undefined) return;
       const current=approachFor(plan);
-      current.rush={start,draw:current.flight.commit()};
+      current.start=start;
+      current.target=1;
       host.dataset.entranceFlight=plan.intro.route;
       dirty=true;
       schedule();
     },
     endEntrance() {
-      approach?.flight.restore();
       approach=undefined;
       delete host.dataset.entranceFlight;
       delete host.dataset.entranceProgress;
