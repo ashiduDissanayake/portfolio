@@ -5,23 +5,21 @@ html.entrance-locked {overflow:hidden;overscroll-behavior:none}
 }
 
 .entrance-cover {
-  --entrance-paper:#fdfcf9;
-  --entrance-ink:#1e3029;
-  --entrance-accent:#516d60;
+  --entrance-paper:#faf9f3;
+  --entrance-ink:#202b25;
+  --entrance-accent:#50695e;
   position:fixed;inset:0;z-index:20;isolation:isolate;
   color:var(--entrance-ink);background:var(--entrance-paper);overflow:auto;overscroll-behavior:contain;
 }
-.entrance-cover[data-chapter=field] {--entrance-accent:#526f5f}
-.entrance-cover[data-chapter=teaching] {--entrance-accent:#4e5e74}
+.entrance-cover[data-chapter=field] {--entrance-accent:#5a6849}
+.entrance-cover[data-chapter=teaching] {--entrance-accent:#4b6071}
 .entrance-cover[data-phase=rush] {background:none;pointer-events:none;overflow:hidden}
 .entrance-wash {position:absolute;inset:0;z-index:-1}
 .entrance-cover[data-phase=rush] .entrance-wash {
-  background:radial-gradient(ellipse at 50% 48%,#fff,#fcfaf5e3 51%,#f7f5ed8c 100%),#faf9f5;
-  animation:entrance-wash var(--rush-time) linear both;
+  background:var(--entrance-paper);animation:entrance-wash var(--rush-time) linear both;
 }
 @keyframes entrance-wash {
-  0%,71% {opacity:0}
-  89% {opacity:.18}
+  0%,86% {opacity:0}
   100% {opacity:1}
 }
 .entrance-tunnel {position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
@@ -31,75 +29,79 @@ html.entrance-locked {overflow:hidden;overscroll-behavior:none}
 @keyframes entrance-settle {from{opacity:1}to{opacity:0}}
 
 .entrance-dialog {
-  display:grid;grid-template-rows:1fr auto;position:relative;min-height:100%;
-  width:min(100%,1550px);margin-inline:auto;
-  padding:clamp(25px,6vw,98px);padding-block:clamp(27px,5vh,62px) clamp(17px,3vh,35px);
-  gap:clamp(28px,5vh,56px);outline:none;
+  display:grid;grid-template-rows:minmax(min-content,1fr) 44px;position:relative;min-height:100%;
+  width:min(100%,1530px);margin-inline:auto;
+  padding:clamp(24px,6.3vw,96px);padding-block:clamp(25px,5vh,62px) clamp(15px,3vh,34px);
+  gap:clamp(19px,3vh,37px);outline:none;
 }
-.entrance-frame {align-self:center;min-width:0;z-index:1}
-.entrance-frame h2 {font:400 clamp(4.3rem,11.2vw,11.75rem)/.83 var(--display);letter-spacing:-.05em}
-.entrance-frame h2 span,.entrance-frame h2 em {display:block}
-.entrance-frame h2 span+span,.entrance-frame h2 em {margin-top:.08em;color:var(--entrance-accent)}
+.entrance-cover[data-phase=rush] .entrance-dialog {
+  animation:entrance-arrival var(--title-overlap) var(--title-delay) cubic-bezier(.24,.73,.25,1) both;
+}
+@keyframes entrance-arrival {from{opacity:0;transform:translateY(13px)}to{opacity:1;transform:translateY(0)}}
+.entrance-frame {
+  display:grid;grid-template-columns:minmax(0,1fr);align-self:center;align-items:center;
+  gap:clamp(39px,7vw,117px);
+}
+.entrance-frame[data-landscape] {grid-template-columns:minmax(0,1.44fr) minmax(0,1fr)}
 .entrance-greeting {
-  margin-bottom:clamp(14px,4vh,37px);color:var(--entrance-accent);
-  font-size:clamp(1.15rem,2.05vw,1.85rem);font-weight:560;letter-spacing:-.025em;
+  margin:0 0 clamp(10px,2.2vh,24px);color:var(--entrance-accent);font-size:clamp(1.05rem,1.8vw,1.5rem);
 }
-.entrance-hello {
-  display:grid;grid-template-columns:minmax(0,1.58fr) minmax(0,1fr);
-  gap:clamp(28px,6vw,104px);align-items:end;
+.entrance-name h2 {
+  font:400 clamp(3.4rem,10.55vw,11.5rem)/.78 var(--display);
+  letter-spacing:-.055em;margin:0;
 }
-.entrance-cover[data-chapter=field] .entrance-name h2 span+span {font-style:italic}
-.entrance-profile {
-  display:grid;align-items:end;grid-template-columns:minmax(0,1.65fr) minmax(15rem,.8fr);
-  gap:clamp(25px,8vw,115px);
+.entrance-name h2 span,.entrance-name h2 em {display:block}
+.entrance-name h2 em {margin-top:.10em;color:var(--entrance-accent)}
+.entrance-excerpt {
+  display:grid;align-content:start;min-block-size:clamp(7.9rem,21vh,13rem);
+  margin-top:clamp(22px,5.5vh,57px);max-width:38rem;
 }
-.entrance-profile h2 {font-size:clamp(3.3rem,7.65vw,8.1rem);max-width:14ch}
-.entrance-cover[data-chapter=teaching] .entrance-profile {grid-template-columns:minmax(15rem,.8fr) minmax(0,1.65fr)}
-.entrance-cover[data-chapter=teaching] .entrance-profile h2 {grid-column:2;grid-row:1}
-.entrance-cover[data-chapter=teaching] .entrance-profile .entrance-detail {grid-column:1;grid-row:1}
-.entrance-detail {
-  color:#3e5048;border-top:1px solid color-mix(in srgb,var(--entrance-accent) 50%,transparent);padding-top:19px;
-  font-size:clamp(1rem,1.45vw,1.3rem);max-width:41ch;
+.entrance-detail,.entrance-welcome {
+  justify-self:start;border-top:1px solid color-mix(in srgb,var(--entrance-accent) 44%,transparent);
+  padding-top:clamp(10px,2.2vh,22px);
+  animation:entrance-arrival 430ms cubic-bezier(.24,.73,.25,1) both;
 }
-.entrance-detail p+p {margin-top:.85em}
-.entrance-project {margin:1.25rem 0 0;max-width:19rem}
-.entrance-project img {display:block;width:100%;height:auto;border-radius:2px}
-.entrance-welcome {justify-self:center;text-align:center;padding-bottom:2vh}
-.entrance-welcome h2 {font-size:clamp(3.9rem,10.2vw,10.6rem)}
-.entrance-welcome[data-landscape] {padding-bottom:clamp(90px,23svh,260px)}
-.entrance-landscape {
-  position:absolute;bottom:0;left:50%;width:100vw;height:clamp(155px,35svh,430px);transform:translateX(-50%);
-  z-index:0;object-fit:cover;object-position:center 65%;
-  border-radius:53% 64% 0 0 / 24% 32% 0 0;
-  mask-image:linear-gradient(to bottom,transparent,#000 17%);
-  animation:entrance-landscape 1050ms ease-out both;
+.entrance-detail h3,.entrance-welcome {
+  font:400 clamp(1.65rem,3.3vw,3.4rem)/1 var(--display);letter-spacing:-.03em;margin:0;
 }
-@keyframes entrance-landscape {from{opacity:0;transform:translate(-50%,25px)}to{opacity:1;transform:translate(-50%,0)}}
+.entrance-detail p {
+  font-size:clamp(.97rem,1.27vw,1.15rem);color:#42534a;line-height:1.47;
+  margin:.65em 0 0;max-width:44ch;
+}
+.entrance-welcome {color:var(--entrance-accent)}
+.entrance-view {
+  position:relative;overflow:hidden;isolation:isolate;align-self:center;
+  aspect-ratio:4 / 5;max-height:min(66svh,620px);width:100%;
+  background:#202f31;box-shadow:0 11px 33px #283d3920;
+}
+.entrance-view canvas {
+  display:block;width:100%;height:100%;object-fit:cover;object-position:47% 54%;
+  transform:scale(1.06);
+  transition:transform 1.35s cubic-bezier(.23,.73,.25,1);
+}
+.entrance-frame[data-frame=welcome] .entrance-view canvas {transform:scale(1)}
+.entrance-view::after {
+  content:"";pointer-events:none;position:absolute;inset:0;
+  background:linear-gradient(164deg,#f9e2ba1a 0%,#0b212324 85%);
+}
 .entrance-continue {
   min-height:44px;justify-self:end;align-self:end;z-index:2;
-  color:var(--entrance-accent);font-weight:630;text-underline-offset:5px;text-decoration:underline;
+  color:var(--entrance-accent);font-weight:620;text-underline-offset:5px;text-decoration:underline;
   border:0;background:none;padding-inline:2px;
 }
-.entrance-dialog:has(.entrance-landscape) .entrance-continue {
-  padding-inline:14px;color:#fdfcf9;background:#172823eb;border-radius:3px;
-}
-.entrance-cut {position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
-.entrance-frame {animation:entrance-frame 720ms cubic-bezier(.18,.78,.3,1) both}
-@keyframes entrance-frame {from{opacity:0;transform:translateY(13px)}to{opacity:1;transform:translateY(0)}}
+.entrance-cover[data-still] .entrance-detail,.entrance-cover[data-still] .entrance-welcome {animation:none}
 
-@media (max-width:850px) {
-  .entrance-hello,.entrance-profile,.entrance-cover[data-chapter=teaching] .entrance-profile {grid-template-columns:minmax(0,1fr);gap:30px}
-  .entrance-cover[data-chapter=teaching] .entrance-profile h2,.entrance-cover[data-chapter=teaching] .entrance-profile .entrance-detail {grid-area:auto}
-  .entrance-name h2 {font-size:clamp(3.1rem,15vw,7.25rem)}
-  .entrance-welcome h2 {font-size:clamp(3.1rem,12vw,6.5rem)}
-  .entrance-profile h2 {font-size:clamp(2.65rem,10.5vw,5.8rem)}
+@media (max-width:790px) {
+  .entrance-frame,.entrance-frame[data-landscape] {grid-template-columns:minmax(0,1fr);gap:clamp(18px,3vh,29px)}
+  .entrance-name h2 {font-size:clamp(3.1rem,15.4vw,7.5rem)}
+  .entrance-view {aspect-ratio:2.65;height:clamp(94px,22svh,190px)}
+  .entrance-excerpt {margin-top:clamp(16px,3.2vh,29px);min-block-size:clamp(6.6rem,19vh,12rem)}
+  .entrance-detail p {margin-top:.45em;line-height:1.38}
 }
-@media (max-height:650px) {
-  .entrance-welcome[data-landscape] {padding-bottom:24svh}
-  .entrance-project {display:none}
+@media (max-width:790px) and (max-height:570px) {
+  .entrance-view {display:none}
 }
-.entrance-cover[data-still] .entrance-frame {animation:none}
 @media (prefers-reduced-motion:reduce) {
-  .entrance-cover,.entrance-cover .entrance-frame {animation:none!important}
+  .entrance-cover,.entrance-dialog,.entrance-detail,.entrance-welcome {animation:none!important}
   .entrance-tunnel {display:none}
 }

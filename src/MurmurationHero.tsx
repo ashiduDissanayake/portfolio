@@ -5,8 +5,8 @@ import EntranceTunnel, { captureLakeFrame } from './EntranceTunnel';
 import type { Conditions } from './murmuration/conditions';
 import type { mountMurmuration } from './murmuration/show';
 import {
-  acceptSwipe, acceptWheel, chooseEntrance, createEntranceInput, entranceBeats,
-  rushDuration, settleDuration, type EntranceBeat, type EntrancePlan,
+  acceptSwipe, acceptWheel, approachDuration, chooseEntrance, createEntranceInput, entranceBeats,
+  rushDuration, settleDuration, titleOverlap, type EntranceBeat, type EntrancePlan,
 } from './murmuration/entrance-plan';
 import './murmuration-hero.css';
 import './entrance.css';
@@ -46,6 +46,7 @@ export default function MurmurationHero({moving,weather}:{moving:boolean;weather
     if(!running||running.phase==='settling') return;
     const hero=section.current;
     scene.current?.endEntrance();
+    scene.current?.setMotion(current.current.moving);
     done.current=true;
     if(running.phase==='rush'||running.still) landscape.current=undefined;
     change(running.phase!=='rush'&&!running.still?{...running,phase:'settling',exitBeat:running.phase}:null);
@@ -58,6 +59,7 @@ export default function MurmurationHero({moving,weather}:{moving:boolean;weather
     const running=active.current;
     if(!running) return;
     if(running.phase==='rush') {
+      scene.current?.setMotion(false);
       scene.current?.endEntrance();
       change({...running,phase:'hello'});
     } else if(running.phase==='hello'&&!running.still) {
@@ -105,28 +107,35 @@ export default function MurmurationHero({moving,weather}:{moving:boolean;weather
 
   useEffect(()=>{
     if(!transition) return;
-    let timer:number|undefined;
+    let timer:number|undefined, stopBackground:number|undefined;
     if(transition.phase==='settling') {
       timer=window.setTimeout(()=>{
         landscape.current=undefined;
         change(null);
       },settleDuration);
     } else if(transition.phase==='rush') {
-      timer=window.setTimeout(advance,Math.max(0,rushDuration-(performance.now()-transition.start)));
+      const elapsed=performance.now()-transition.start;
+      stopBackground=window.setTimeout(()=>scene.current?.setMotion(false),Math.max(0,approachDuration-elapsed));
+      timer=window.setTimeout(advance,Math.max(0,rushDuration-elapsed));
     } else if(!transition.manual&&!transition.still) {
       const beat=entranceBeats.find(item=>item.id===transition.phase);
       if(beat) timer=window.setTimeout(advance,beat.duration);
     }
-    return ()=>window.clearTimeout(timer);
+    return ()=>{
+      window.clearTimeout(timer);
+      window.clearTimeout(stopBackground);
+    };
   },[transition]);
 
   useEffect(()=>{
     current.current={moving,weather};
     scene.current?.setWeather(weather);
-    scene.current?.setMotion(moving);
     const running=active.current;
+    scene.current?.setMotion(moving&&(!running||running.phase==='settling'||
+      running.phase==='rush'&&performance.now()-running.start<approachDuration));
     if(!moving) {
       scene.current?.endEntrance();
+      landscape.current=undefined;
       if(running&&running.phase!=='settling') change({...running,phase:'hello',still:true});
     } else if(!running&&staged.current) {
       scene.current?.stageEntrance(staged.current.plan,staged.current.progress);
@@ -144,7 +153,11 @@ export default function MurmurationHero({moving,weather}:{moving:boolean;weather
         if(gone) return;
         scene.current=mountMurmuration(hero,host,current.current.moving,current.current.weather);
         const running=active.current;
-        if(running?.phase==='rush') scene.current?.beginEntrance(running.plan,running.start);
+        if(running?.phase==='rush'&&performance.now()-running.start<approachDuration) {
+          scene.current?.beginEntrance(running.plan,running.start);
+        } else if(running&&running.phase!=='settling') {
+          scene.current?.setMotion(false);
+        }
         else if(!running&&staged.current) scene.current?.stageEntrance(staged.current.plan,staged.current.progress);
       }).catch(()=>{ /* The introduction and portfolio still work without a renderer. */ });
     });
@@ -243,17 +256,20 @@ export default function MurmurationHero({moving,weather}:{moving:boolean;weather
     {transition&&createPortal(
       <div ref={cover} className="entrance-cover" data-phase={transition.phase} data-chapter={transition.plan.intro.id}
         data-still={transition.still||undefined} aria-hidden={!filmOpen}
-        style={{'--rush-time':rushDuration+'ms','--settle-time':settleDuration+'ms'} as CSSProperties}>
+        style={{
+          '--rush-time':rushDuration+'ms','--settle-time':settleDuration+'ms',
+          '--title-delay':rushDuration-titleOverlap+'ms','--title-overlap':titleOverlap+'ms',
+        } as CSSProperties}>
         <div className="entrance-wash" aria-hidden="true"/>
         {transition.phase==='rush'&&<EntranceTunnel landscape={landscape.current} origin={transition.start} plan={transition.plan}/>}
-        {transition.phase!=='rush'&&<section ref={dialog} className="entrance-dialog" role="dialog" data-beat={beat}
+        <section ref={dialog} className="entrance-dialog" role="dialog"
           aria-modal={filmOpen||undefined} aria-label="Portfolio introduction" tabIndex={-1}>
-          <EntranceFilm key={beat} plan={transition.plan} beat={beat} still={transition.still} landscape={landscape.current}/>
+          <EntranceFilm plan={transition.plan} beat={beat} still={transition.still} landscape={landscape.current}/>
           {filmOpen&&<button className="entrance-continue" type="button" ref={continueButton}
             onClick={transition.manual&&!transition.still?advance:finish}>
             {transition.still||transition.manual&&beat==='welcome'?'Enter portfolio':transition.manual?'Continue':'Skip introduction'}
           </button>}
-        </section>}
+        </section>
       </div>,document.body
     )}
   </>;

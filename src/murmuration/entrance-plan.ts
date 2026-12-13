@@ -1,30 +1,32 @@
 export const approachDuration=3350;
-export const tunnelStart=approachDuration-620;
-export const tunnelDuration=2600;
+export const tunnelStart=approachDuration-1080;
+export const tunnelDuration=3260;
 export const rushDuration=tunnelStart+tunnelDuration;
+export const titleOverlap=540;
 export const settleDuration=680;
 export const entranceBeats=[
-  {id:'hello',duration:2100},
-  {id:'profile',duration:4800},
-  {id:'welcome',duration:2100},
+  {id:'hello',duration:1270},
+  {id:'profile',duration:4560},
+  {id:'welcome',duration:1800},
 ] as const;
 export type EntranceBeat=(typeof entranceBeats)[number]['id'];
 export type EntranceIntent='flock'|'water'|'watch';
 export type FlightRoute='arc'|'canopy'|'weave';
 
-function fade(value:number,start:number,end:number) {
+export function ramp(value:number,start:number,end:number) {
   const t=Math.max(0,Math.min(1,(value-start)/(end-start)));
   return t*t*(3-2*t);
 }
 
 export function tunnelFrame(progress:number) {
   const envelope=(start:number,hold:number,release:number,end:number)=>
-    fade(progress,start,hold)*(1-fade(progress,release,end));
+    ramp(progress,start,hold)*(1-ramp(progress,release,end));
   return {
-    opacity:fade(progress,0,.15),
-    lake:envelope(.26,.32,.413,.49),
-    work:envelope(.53,.595,.694,.775),
-    bloom:fade(progress,.79,1),
+    opacity:ramp(progress,0,.21),
+    lake:envelope(.10,.21,.32,.43),
+    work:envelope(.37,.51,.65,.79),
+    paper:ramp(progress,.73,1),
+    travel:progress*(.38+progress*(2.44-progress*.78)),
   };
 }
 
